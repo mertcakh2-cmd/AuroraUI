@@ -1,5 +1,5 @@
 --[[
-    AuroraUI  v1.0.0
+    AuroraUI  v2.0.0
     A modern, smooth interface library for Roblox.
     https://github.com/mertcakh2-cmd/AuroraUI
     Icons: https://github.com/Footagesus/Icons (MIT)
@@ -13,7 +13,11 @@ local HttpService = game:GetService("HttpService")
 local ICONS_URL = "https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"
 
 local Library = {
-    Version = "1.0.0",
+    Version = "2.0.0",
+    Radius = 6,           -- corner roundness: 0 = square, 8 = soft, 14 = very round
+    FontName = "Gotham",
+    Animation = 1,        -- tween speed multiplier: 0 = instant
+    AccentOverride = nil,
     Flags = {},
     Windows = {},
     ThemeName = "Dark",
@@ -39,6 +43,9 @@ Library.Themes = {
     Midnight = makeTheme(rgb(11, 14, 26), rgb(15, 19, 34), rgb(22, 28, 48), rgb(31, 39, 66), rgb(43, 53, 87), rgb(232, 238, 255), rgb(135, 148, 190), rgb(56, 139, 253)),
     Rose = makeTheme(rgb(24, 15, 19), rgb(31, 19, 25), rgb(42, 26, 34), rgb(55, 34, 45), rgb(74, 45, 60), rgb(255, 238, 244), rgb(190, 145, 162), rgb(244, 80, 130)),
     Emerald = makeTheme(rgb(12, 19, 17), rgb(16, 25, 22), rgb(23, 35, 31), rgb(31, 47, 41), rgb(44, 66, 57), rgb(235, 250, 244), rgb(137, 172, 160), rgb(16, 185, 129)),
+    Carbon = makeTheme(rgb(10, 10, 10), rgb(15, 15, 15), rgb(22, 22, 22), rgb(34, 34, 34), rgb(46, 46, 46), rgb(245, 245, 245), rgb(145, 145, 145), rgb(255, 115, 40)),
+    Ocean = makeTheme(rgb(7, 20, 28), rgb(10, 27, 37), rgb(15, 37, 50), rgb(22, 52, 69), rgb(34, 72, 92), rgb(230, 248, 255), rgb(128, 170, 188), rgb(14, 165, 200)),
+    Amethyst = makeTheme(rgb(18, 13, 28), rgb(24, 17, 37), rgb(33, 24, 50), rgb(45, 33, 68), rgb(63, 47, 92), rgb(244, 238, 255), rgb(167, 150, 196), rgb(147, 84, 240)),
     Light = makeTheme(rgb(246, 246, 249), rgb(236, 236, 241), rgb(255, 255, 255), rgb(240, 240, 246), rgb(214, 214, 224), rgb(28, 28, 36), rgb(105, 105, 122), rgb(79, 70, 229)),
 }
 
@@ -47,7 +54,41 @@ Library.Themes = {
 local themed = {}
 
 local function theme()
-    return Library.Themes[Library.ThemeName] or Library.Themes.Dark
+    local base = Library.Themes[Library.ThemeName] or Library.Themes.Dark
+    if not Library.AccentOverride then
+        return base
+    end
+    local copy = {}
+    for key, color in pairs(base) do
+        copy[key] = color
+    end
+    copy.Accent = Library.AccentOverride
+    return copy
+end
+
+-- Fonts and corner radius are tracked too, so they can change live.
+local FONTS = {
+    Gotham = { Regular = "Gotham", Medium = "GothamMedium", Bold = "GothamBold" },
+    SourceSans = { Regular = "SourceSans", Medium = "SourceSansSemibold", Bold = "SourceSansBold" },
+    BuilderSans = { Regular = "BuilderSans", Medium = "BuilderSansMedium", Bold = "BuilderSansBold" },
+    Mono = { Regular = "Code", Medium = "Code", Bold = "Code" },
+}
+local fonted, cornered = {}, {}
+
+local function font(weight)
+    local family = FONTS[Library.FontName] or FONTS.Gotham
+    return Enum.Font[family[weight]]
+end
+
+local function radiusFor(base)
+    return UDim.new(0, math.floor(base * Library.Radius / 8 + 0.5))
+end
+
+local function track(registry, instance, value)
+    registry[instance] = value
+    instance.Destroying:Connect(function()
+        registry[instance] = nil
+    end)
 end
 
 local function paint(instance, map)
@@ -75,7 +116,8 @@ local function create(class, props, children)
         instance.AutoButtonColor = false
     end
     if class == "TextButton" or class == "TextLabel" or class == "TextBox" then
-        instance.Font = Enum.Font.GothamMedium
+        instance.Font = font("Medium")
+        track(fonted, instance, "Medium")
         instance.TextSize = 13
         instance.Text = ""
     end
@@ -83,11 +125,17 @@ local function create(class, props, children)
     for key, value in pairs(props or {}) do
         if key == "Parent" then
             parent = value
+        elseif key == "Weight" then
+            -- applied below so it always wins over the default
         elseif key == "Theme" then
             paint(instance, value)
         else
             instance[key] = value
         end
+    end
+    if props and props.Weight then
+        fonted[instance] = props.Weight
+        instance.Font = font(props.Weight)
     end
     for _, child in ipairs(children or {}) do
         child.Parent = instance
@@ -96,8 +144,11 @@ local function create(class, props, children)
     return instance
 end
 
-local function corner(radius)
-    return create("UICorner", { CornerRadius = UDim.new(0, radius or 8) })
+local function corner(base)
+    base = base or 8
+    local instance = create("UICorner", { CornerRadius = radiusFor(base) })
+    track(cornered, instance, base)
+    return instance
 end
 
 local function stroke(key, transparency)
@@ -130,7 +181,7 @@ end
 local function tween(instance, props, duration, style)
     local t = TweenService:Create(
         instance,
-        TweenInfo.new(duration or 0.2, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        TweenInfo.new((duration or 0.2) * Library.Animation, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
         props
     )
     t:Play()
@@ -293,6 +344,9 @@ local function textLabel(text, props)
     for k, v in pairs(props or {}) do
         if k == "Theme" then
             paint(label, v)
+        elseif k == "Weight" then
+            fonted[label] = v
+            label.Font = font(v)
         else
             label[k] = v
         end
@@ -344,7 +398,17 @@ function Library:Notify(config)
         Position = UDim2.new(1.2, 0, 0, 0),
         Theme = { BackgroundColor3 = "Element" },
     }, { corner(10), stroke(), padding(12) })
-    icon(config.Icon or "bell", 18, "Accent", { Parent = card })
+    local kinds = {
+        Success = { rgb(34, 197, 94), "circle-check" },
+        Warning = { rgb(250, 190, 20), "triangle-alert" },
+        Error = { rgb(239, 68, 68), "circle-x" },
+    }
+    local kind = kinds[config.Type]
+    local image = icon(config.Icon or (kind and kind[2]) or "bell", 18, "Accent", { Parent = card })
+    if kind then
+        themed[image] = nil
+        image.ImageColor3 = kind[1]
+    end
     local column = create("Frame", {
         Parent = card,
         BackgroundTransparency = 1,
@@ -352,9 +416,9 @@ function Library:Notify(config)
         Size = UDim2.new(1, -28, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
     }, { list(3) })
-    textLabel(config.Title or "Notification", { Parent = column, Font = Enum.Font.GothamBold })
+    textLabel(config.Title or "Notification", { Parent = column, LayoutOrder = 1, Weight = "Bold" })
     if config.Content then
-        textLabel(config.Content, { Parent = column, TextSize = 12, Theme = { TextColor3 = "SubText" } })
+        textLabel(config.Content, { Parent = column, LayoutOrder = 2, TextSize = 12, Theme = { TextColor3 = "SubText" } })
     end
 
     local closed = false
@@ -369,6 +433,19 @@ function Library:Notify(config)
         end)
     end
     card.Activated:Connect(close)
+    local timer = create("Frame", {
+        Parent = column,
+        LayoutOrder = 10,
+        Size = UDim2.new(1, 0, 0, 2),
+        Theme = { BackgroundColor3 = "Accent" },
+    })
+    if kind then
+        themed[timer] = nil
+        timer.BackgroundColor3 = kind[1]
+    end
+    TweenService:Create(timer, TweenInfo.new(config.Duration or 4, Enum.EasingStyle.Linear), {
+        Size = UDim2.new(0, 0, 0, 2),
+    }):Play()
     tween(card, { Position = UDim2.new(0, 0, 0, 0) }, 0.4)
     task.delay(config.Duration or 4, close)
     return { Close = close }
@@ -434,20 +511,62 @@ end
 ---------------------------------------------------------------------------
 local themeListeners = {}
 
-function Library:SetTheme(name)
-    if not self.Themes[name] then
-        return false
-    end
-    self.ThemeName = name
+local function repaint()
+    local colors = theme()
     for instance, map in pairs(themed) do
         for property, key in pairs(map) do
-            instance[property] = theme()[key]
+            instance[property] = colors[key]
         end
     end
     for _, listener in pairs(themeListeners) do
         listener()
     end
+end
+
+function Library:SetTheme(name)
+    if not self.Themes[name] then
+        return false
+    end
+    self.ThemeName = name
+    repaint()
     return true
+end
+
+-- Override the accent of every theme. Pass nil to go back to the theme colour.
+function Library:SetAccent(color)
+    self.AccentOverride = color
+    repaint()
+end
+
+function Library:SetRadius(radius)
+    self.Radius = math.clamp(radius, 0, 16)
+    for instance, base in pairs(cornered) do
+        instance.CornerRadius = radiusFor(base)
+    end
+end
+
+function Library:SetFont(name)
+    if not FONTS[name] then
+        return false
+    end
+    self.FontName = name
+    for instance, weight in pairs(fonted) do
+        instance.Font = font(weight)
+    end
+    return true
+end
+
+function Library:GetFonts()
+    local names = {}
+    for name in pairs(FONTS) do
+        table.insert(names, name)
+    end
+    table.sort(names)
+    return names
+end
+
+function Library:SetAnimationSpeed(multiplier)
+    self.Animation = math.clamp(multiplier, 0, 3)
 end
 
 function Library:AddTheme(name, values)
@@ -531,7 +650,7 @@ local function baseElement(container, config, kind, rightWidth)
     })
     desc.Visible = (config.Desc or "") ~= ""
 
-    element.Card, element.Header, element.TitleLabel = card, header, title
+    element.Card, element.Header, element.TitleLabel, element.DescLabel = card, header, title, desc
 
     function element:SetTitle(text)
         title.Text = text
@@ -599,7 +718,7 @@ function Elements:Section(config)
         icon(config.Icon, 16, "Accent", { Parent = head, Position = UDim2.fromOffset(2, 4) })
     end
     local title = textLabel(config.Title or "Section", {
-        Parent = head, Font = Enum.Font.GothamBold, TextSize = 14,
+        Parent = head, Weight = "Bold", TextSize = 14,
         AutomaticSize = Enum.AutomaticSize.None,
         Position = UDim2.fromOffset(offset + 2, 0),
         Size = UDim2.new(1, -(offset + 24), 1, 0),
@@ -678,10 +797,32 @@ end
 function Elements:Button(config)
     config = config or {}
     local element = baseElement(self, config, "Button", 30)
-    hover(element.Card)
     local box = rightBox(element, 18, 18)
     box.BackgroundTransparency = 1
-    icon(config.RightIcon or "mouse-pointer-click", 18, "SubText", { Parent = box })
+    local image = icon(config.RightIcon or "chevron-right", 18, "SubText", { Parent = box })
+
+    -- Variant: "Primary" | "Danger" | nil.  Color: any Color3.
+    local fill = config.Color or (config.Variant == "Danger" and rgb(220, 55, 65)) or nil
+    if config.Variant == "Primary" or fill then
+        if fill then
+            themed[element.Card].BackgroundColor3 = nil
+            element.Card.BackgroundColor3 = fill
+        else
+            paint(element.Card, { BackgroundColor3 = "Accent" })
+        end
+        for _, child in ipairs({ element.TitleLabel, element.DescLabel }) do
+            themed[child].TextColor3 = nil
+            child.TextColor3 = Color3.new(1, 1, 1)
+        end
+        themed[image].ImageColor3 = nil
+        image.ImageColor3 = Color3.new(1, 1, 1)
+    else
+        hover(element.Card)
+    end
+
+    local press = create("UIScale", { Parent = element.Card })
+    local armed = false
+    local original = element.TitleLabel.Text
 
     function element:Fire()
         if not self.Locked then
@@ -689,6 +830,28 @@ function Elements:Button(config)
         end
     end
     element.Card.Activated:Connect(function()
+        if element.Locked then
+            return
+        end
+        press.Scale = 0.98
+        tween(press, { Scale = 1 }, 0.25)
+        -- Confirm = true asks for a second press within 3 seconds
+        if config.Confirm and not armed then
+            armed = true
+            original = element.TitleLabel.Text
+            element.TitleLabel.Text = "Press again to confirm"
+            task.delay(3, function()
+                if armed then
+                    armed = false
+                    element.TitleLabel.Text = original
+                end
+            end)
+            return
+        end
+        if armed then
+            armed = false
+            element.TitleLabel.Text = original
+        end
         element:Fire()
     end)
     return element
@@ -1321,10 +1484,12 @@ function Elements:Code(config)
     icon("copy", 14, "SubText", { Parent = copy, Position = UDim2.fromOffset(7, 7) })
     local code = textLabel(config.Code or "", {
         Parent = element.Card, LayoutOrder = 2,
-        Font = Enum.Font.Code, TextSize = 12,
+        TextSize = 12,
         BackgroundTransparency = 0,
         Theme = { BackgroundColor3 = "Background" },
     })
+    fonted[code] = nil
+    code.Font = Enum.Font.Code
     corner(7).Parent = code
     padding(10, 8).Parent = code
 
@@ -1339,6 +1504,211 @@ function Elements:Code(config)
         Library:Notify({ Title = ok and "Copied" or "Clipboard unavailable", Icon = "copy", Duration = 2 })
     end)
     return element
+end
+
+function Elements:Checkbox(config)
+    config = config or {}
+    local element = baseElement(self, config, "Checkbox", 34)
+    local box = rightBox(element, 22, 22)
+    corner(6).Parent = box
+    stroke().Parent = box
+    local mark = icon("check", 16, "Text", { Parent = box, Position = UDim2.fromOffset(3, 3) })
+    themed[mark] = nil
+    mark.ImageColor3 = Color3.new(1, 1, 1)
+    local value = config.Value == true
+
+    local function render()
+        box.BackgroundColor3 = value and theme().Accent or theme().Background
+        mark.Visible = value
+    end
+    themeListeners[box] = render
+    box.Destroying:Connect(function()
+        themeListeners[box] = nil
+    end)
+
+    function element:Set(newValue, silent)
+        value = newValue == true
+        render()
+        if not silent then
+            safeCall(config.Callback, value)
+        end
+    end
+    function element:Get()
+        return value
+    end
+    element.Card.Activated:Connect(function()
+        if not element.Locked then
+            element:Set(not value)
+        end
+    end)
+    render()
+    return element
+end
+
+function Elements:Segmented(config)
+    config = config or {}
+    local values = config.Values or {}
+    local value = config.Value or values[1]
+    local element = baseElement(self, config, "Segmented")
+    local row = create("Frame", {
+        Parent = element.Card, LayoutOrder = 2,
+        Size = UDim2.new(1, 0, 0, 30),
+        Theme = { BackgroundColor3 = "Background" },
+    }, { corner(8), padding(3, 3), list(3, true) })
+    local buttons = {}
+
+    local function render()
+        for item, button in pairs(buttons) do
+            local active = item == value
+            button.BackgroundTransparency = active and 0 or 1
+            button.BackgroundColor3 = theme().Accent
+            button.TextColor3 = active and Color3.new(1, 1, 1) or theme().SubText
+        end
+    end
+    themeListeners[row] = render
+    row.Destroying:Connect(function()
+        themeListeners[row] = nil
+    end)
+
+    function element:Set(newValue, silent)
+        if not buttons[newValue] then
+            return
+        end
+        value = newValue
+        render()
+        if not silent then
+            safeCall(config.Callback, value)
+        end
+    end
+    function element:Get()
+        return value
+    end
+
+    for index, item in ipairs(values) do
+        local button = create("TextButton", {
+            Parent = row, LayoutOrder = index,
+            Size = UDim2.new(1 / #values, -3, 1, 0),
+            Text = tostring(item), TextSize = 12,
+        }, { corner(6) })
+        button.Activated:Connect(function()
+            if not element.Locked then
+                element:Set(item)
+            end
+        end)
+        buttons[item] = button
+    end
+    render()
+    return element
+end
+
+function Elements:Stepper(config)
+    config = config or {}
+    local min, max = config.Min or 0, config.Max or 10
+    local step = config.Step or 1
+    local value = math.clamp(config.Value or min, min, max)
+    local element = baseElement(self, config, "Stepper", 112)
+    local holder = rightBox(element, 102, 28)
+    holder.BackgroundTransparency = 1
+
+    local function side(text, x)
+        return create("TextButton", {
+            Parent = holder, Text = text, TextSize = 16,
+            Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(28, 28),
+            Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
+        }, { corner(7), stroke() })
+    end
+    local minus, plus = side("-", 0), side("+", 74)
+    local readout = create("TextLabel", {
+        Parent = holder, BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(28, 0), Size = UDim2.fromOffset(46, 28),
+        Theme = { TextColor3 = "Text" },
+    })
+
+    function element:Set(newValue, silent)
+        local nextValue = math.clamp(tonumber(newValue) or value, min, max)
+        local changed = nextValue ~= value
+        value = nextValue
+        readout.Text = tostring(value)
+        if changed and not silent then
+            safeCall(config.Callback, value)
+        end
+    end
+    function element:Get()
+        return value
+    end
+    minus.Activated:Connect(function()
+        if not element.Locked then
+            element:Set(value - step)
+        end
+    end)
+    plus.Activated:Connect(function()
+        if not element.Locked then
+            element:Set(value + step)
+        end
+    end)
+    readout.Text = tostring(value)
+    return element
+end
+
+-- A row of small buttons: Buttons = { { Title, Callback, Primary }, ... }
+function Elements:ButtonGroup(config)
+    config = config or {}
+    local row = create("Frame", {
+        Parent = self.Frame, LayoutOrder = nextOrder(self),
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
+    }, { list(8, true) })
+    local buttons = config.Buttons or {}
+    for index, data in ipairs(buttons) do
+        local button = create("TextButton", {
+            Parent = row, LayoutOrder = index,
+            Size = UDim2.new(1 / #buttons, -8 * (#buttons - 1) / #buttons, 1, 0),
+            Text = data.Title or "Button",
+            Theme = { BackgroundColor3 = data.Primary and "Accent" or "Element", TextColor3 = "Text" },
+        }, { corner(8), stroke("Stroke", 0.4) })
+        if data.Primary then
+            themed[button].TextColor3 = nil
+            button.TextColor3 = Color3.new(1, 1, 1)
+        end
+        button.Activated:Connect(function()
+            safeCall(data.Callback)
+        end)
+    end
+    return row
+end
+
+-- Big number card, e.g. kills, coins, ping.
+function Elements:Stat(config)
+    config = config or {}
+    local element = baseElement(self, config, "Stat", 100)
+    local readout = rightBox(element, 96, 28, "TextLabel")
+    readout.BackgroundTransparency = 1
+    readout.TextXAlignment = Enum.TextXAlignment.Right
+    readout.TextSize = 20
+    fonted[readout] = "Bold"
+    readout.Font = font("Bold")
+    paint(readout, { TextColor3 = "Accent" })
+    local value = config.Value or 0
+    function element:Set(newValue)
+        value = newValue
+        readout.Text = tostring(newValue)
+    end
+    function element:Get()
+        return value
+    end
+    element:Set(value)
+    return element
+end
+
+function Elements:Image(config)
+    config = config or {}
+    local image = create("ImageLabel", {
+        Parent = self.Frame, LayoutOrder = nextOrder(self),
+        Size = UDim2.new(1, 0, 0, config.Height or 120),
+        ScaleType = Enum.ScaleType.Crop,
+        Theme = { BackgroundColor3 = "Element" },
+    }, { corner(10) })
+    image.Image = config.Image or ""
+    return image
 end
 
 ---------------------------------------------------------------------------
@@ -1394,7 +1764,7 @@ local function runKeySystem(config, windowTitle)
     })
     icon(config.Icon or "key-round", 20, "Accent", { Parent = head, Position = UDim2.fromOffset(0, 2) })
     textLabel(config.Title or (windowTitle .. " - Key System"), {
-        Parent = head, Font = Enum.Font.GothamBold, TextSize = 15,
+        Parent = head, Weight = "Bold", TextSize = 15,
         AutomaticSize = Enum.AutomaticSize.None,
         Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -58, 1, 0),
         TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false,
@@ -1493,6 +1863,15 @@ function Library:CreateWindow(config)
     if config.Folder then
         self.Folder = config.Folder
     end
+    if config.Accent then
+        self:SetAccent(config.Accent)
+    end
+    if config.Radius then
+        self:SetRadius(config.Radius)
+    end
+    if config.Font then
+        self:SetFont(config.Font)
+    end
     local title = config.Title or "AuroraUI"
 
     if config.KeySystem and not runKeySystem(config.KeySystem, title) then
@@ -1509,6 +1888,9 @@ function Library:CreateWindow(config)
     local size = config.Size or UDim2.fromOffset(580, 400)
     local width, height = size.X.Offset, size.Y.Offset
     local sidebarWidth = config.SidebarWidth or 150
+    local sideRight = config.SidebarSide == "Right"
+    local searchHeight = config.Search and 40 or 0
+    local userHeight = config.User and 48 or 0
 
     local gui = newScreen("AuroraUI", 100)
     window.Gui = gui
@@ -1530,6 +1912,7 @@ function Library:CreateWindow(config)
         local view = camera.ViewportSize
         fit = math.clamp(math.min(view.X / (width + 30), view.Y / (height + 30)), 0.5, 1)
     end
+    local autoFit, userScale = fit, 1
     local scale = create("UIScale", { Parent = main, Scale = fit * 0.9 })
 
     -- top bar
@@ -1552,18 +1935,18 @@ function Library:CreateWindow(config)
         Parent = heading, LayoutOrder = 1, BackgroundTransparency = 1,
         AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.new(),
     }, { list(1) })
-    local function oneLine(text, order, textSize, colorKey, font)
+    local function oneLine(text, order, textSize, colorKey, weight)
         return create("TextLabel", {
             Parent = names, LayoutOrder = order, BackgroundTransparency = 1,
             AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.new(),
-            Text = text, TextSize = textSize, Font = font,
+            Text = text, TextSize = textSize, Weight = weight,
             TextXAlignment = Enum.TextXAlignment.Left,
             Theme = { TextColor3 = colorKey },
         })
     end
-    local titleLabel = oneLine(title, 1, 14, "Text", Enum.Font.GothamBold)
+    local titleLabel = oneLine(title, 1, 14, "Text", "Bold")
     if config.Author then
-        oneLine(config.Author, 2, 11, "SubText", Enum.Font.Gotham)
+        oneLine(config.Author, 2, 11, "SubText", "Regular")
     end
 
     local function windowButton(iconName, offset)
@@ -1585,23 +1968,77 @@ function Library:CreateWindow(config)
         Size = UDim2.new(1, 0, 0, 1), Theme = { BackgroundColor3 = "Stroke" },
     })
 
-    local sidebar = create("ScrollingFrame", {
+    local panelSide = create("Frame", {
         Parent = main,
-        Position = UDim2.fromOffset(0, 49),
+        Position = sideRight and UDim2.new(1, -sidebarWidth, 0, 49) or UDim2.fromOffset(0, 49),
         Size = UDim2.new(0, sidebarWidth, 1, -49),
+        Theme = { BackgroundColor3 = "Sidebar" },
+    }, { corner(14) })
+    local sidebar = create("ScrollingFrame", {
+        Parent = panelSide,
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(0, searchHeight),
+        Size = UDim2.new(1, 0, 1, -(searchHeight + userHeight)),
         ScrollBarThickness = 0,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollingDirection = Enum.ScrollingDirection.Y,
-        Theme = { BackgroundColor3 = "Sidebar" },
     }, { padding(8), list(4) })
+
+    local searchBox
+    if config.Search then
+        searchBox = create("TextBox", {
+            Parent = panelSide,
+            Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 30),
+            ClearTextOnFocus = false, PlaceholderText = "Search tabs",
+            TextSize = 12,
+            Theme = { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "SubText" },
+        }, { corner(8), stroke("Stroke", 0.4) })
+    end
+
+    if config.User then
+        local user = type(config.User) == "table" and config.User or {}
+        local player = Players.LocalPlayer
+        local footer = create("Frame", {
+            Parent = panelSide, BackgroundTransparency = 1,
+            Position = UDim2.new(0, 8, 1, -44), Size = UDim2.new(1, -16, 0, 36),
+        })
+        local avatar = create("ImageLabel", {
+            Parent = footer, Position = UDim2.fromOffset(0, 3), Size = UDim2.fromOffset(30, 30),
+            Theme = { BackgroundColor3 = "Element" },
+        }, { corner(15) })
+        if not user.Anonymous and player and player.UserId then
+            avatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150"
+        end
+        textLabel(user.Name or (not user.Anonymous and player and player.DisplayName) or "Anonymous", {
+            Parent = footer, AutomaticSize = Enum.AutomaticSize.None,
+            Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -38, 1, 0),
+            TextSize = 12, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+    end
 
     local content = create("Frame", {
         Parent = main, BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(sidebarWidth, 49),
+        Position = UDim2.fromOffset(sideRight and 0 or sidebarWidth, 49),
         Size = UDim2.new(1, -sidebarWidth, 1, -49),
         ClipsDescendants = true,
     })
+
+    if config.AccentLine ~= false then
+        create("Frame", {
+            Parent = main, ZIndex = 5,
+            Size = UDim2.new(1, -28, 0, 2), Position = UDim2.fromOffset(14, 0),
+            Theme = { BackgroundColor3 = "Accent" },
+        }, {
+            create("UIGradient", {
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 1),
+                    NumberSequenceKeypoint.new(0.5, 0),
+                    NumberSequenceKeypoint.new(1, 1),
+                }),
+            }),
+        })
+    end
 
     -- floating button shown while hidden (mobile friendly)
     local opener = create("TextButton", {
@@ -1629,6 +2066,23 @@ function Library:CreateWindow(config)
                 end
             end)
         end
+    end
+    function window:SetScale(value)
+        userScale = math.clamp(value, 0.5, 1.5)
+        fit = autoFit * userScale
+        tween(scale, { Scale = fit })
+    end
+    -- 0 = solid, up to 0.6 = see-through
+    function window:SetTransparency(value)
+        value = math.clamp(value, 0, 0.6)
+        main.BackgroundTransparency = value
+        panelSide.BackgroundTransparency = value
+    end
+    function window:SetSize(newSize)
+        tween(main, { Size = newSize })
+    end
+    function window:Center()
+        tween(main, { Position = UDim2.fromScale(0.5, 0.5) })
     end
     function window:Toggle()
         self:SetVisible(not self.Visible)
@@ -1738,6 +2192,23 @@ function Library:CreateWindow(config)
         tab = newContainer(page, window)
         tab.Page = page
         tab.Active = false
+        tab.SideButton = button
+        tab.Title = options.Title or "Tab"
+
+        local badge
+        function tab:SetBadge(text)
+            if not badge then
+                badge = create("TextLabel", {
+                    Parent = button,
+                    AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0),
+                    AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(16, 16),
+                    TextSize = 10, TextColor3 = Color3.new(1, 1, 1),
+                    Theme = { BackgroundColor3 = "Accent" },
+                }, { corner(8), padding(4, 0) })
+            end
+            badge.Visible = text ~= nil and text ~= ""
+            badge.Text = tostring(text or "")
+        end
         tab.Render = function()
             tween(button, { BackgroundTransparency = tab.Active and 0 or 1 })
             paint(label, { TextColor3 = tab.Active and "Text" or "SubText" })
@@ -1754,7 +2225,19 @@ function Library:CreateWindow(config)
         if not window.ActiveTab then
             window:SelectTab(tab)
         end
+        if options.Badge then
+            tab:SetBadge(options.Badge)
+        end
         return tab
+    end
+
+    if searchBox then
+        searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local query = searchBox.Text:lower()
+            for _, tab in ipairs(window.Tabs) do
+                tab.SideButton.Visible = tab.Title:lower():find(query, 1, true) ~= nil
+            end
+        end)
     end
 
     function window:Tab(options)
@@ -1777,7 +2260,7 @@ function Library:CreateWindow(config)
         textLabel((options.Title or "Channel"):upper(), {
             Parent = head, AutomaticSize = Enum.AutomaticSize.None,
             Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0),
-            Font = Enum.Font.GothamBold, TextSize = 11, Theme = { TextColor3 = "SubText" },
+            Weight = "Bold", TextSize = 11, Theme = { TextColor3 = "SubText" },
         })
         local body = create("Frame", {
             Parent = holder, LayoutOrder = 2, BackgroundTransparency = 1,
@@ -1811,7 +2294,7 @@ function Library:CreateWindow(config)
     function window:Section(options)
         return textLabel((options and options.Title) or "Section", {
             Parent = sidebar, LayoutOrder = nextOrder(sideState),
-            Font = Enum.Font.GothamBold, TextSize = 11,
+            Weight = "Bold", TextSize = 11,
             Theme = { TextColor3 = "SubText" },
         })
     end
@@ -1835,7 +2318,7 @@ function Library:CreateWindow(config)
         }, { corner(12), stroke(), padding(16), list(10) })
         local pop = create("UIScale", { Parent = card, Scale = 0.85 })
         tween(pop, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
-        textLabel(options.Title or "Dialog", { Parent = card, LayoutOrder = 1, Font = Enum.Font.GothamBold, TextSize = 15 })
+        textLabel(options.Title or "Dialog", { Parent = card, LayoutOrder = 1, Weight = "Bold", TextSize = 15 })
         if options.Content then
             textLabel(options.Content, { Parent = card, LayoutOrder = 2, TextSize = 12, Theme = { TextColor3 = "SubText" } })
         end
@@ -1875,6 +2358,13 @@ function Library:CreateWindow(config)
             startPosition.X.Scale, startPosition.X.Offset + delta.X,
             startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
     end)
+
+    if config.Transparency then
+        window:SetTransparency(config.Transparency)
+    end
+    if config.Scale then
+        window:SetScale(config.Scale)
+    end
 
     if config.Resizable ~= false then
         local grip = create("TextButton", {
@@ -1925,6 +2415,37 @@ function Library:CreateWindow(config)
     tween(scale, { Scale = fit }, 0.4, Enum.EasingStyle.Back)
     table.insert(self.Windows, window)
     return window
+end
+
+-- Small draggable status pill. :SetText() to update it.
+function Library:Watermark(config)
+    config = config or {}
+    local gui = newScreen("AuroraUI_Watermark", 90)
+    local pill = create("TextLabel", {
+        Parent = gui, Active = true,
+        Position = config.Position or UDim2.fromOffset(12, 12),
+        AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28),
+        Text = config.Text or "AuroraUI", TextSize = 12,
+        Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
+    }, { corner(7), stroke("Accent"), padding(12, 0) })
+    local start
+    onDrag(pill, function()
+        start = pill.Position
+    end, function(change, input)
+        local delta = change.Position - input.Position
+        pill.Position = UDim2.new(start.X.Scale, start.X.Offset + delta.X, start.Y.Scale, start.Y.Offset + delta.Y)
+    end)
+    return {
+        SetText = function(_, text)
+            pill.Text = text
+        end,
+        SetVisible = function(_, visible)
+            gui.Enabled = visible
+        end,
+        Destroy = function()
+            gui:Destroy()
+        end,
+    }
 end
 
 return Library
