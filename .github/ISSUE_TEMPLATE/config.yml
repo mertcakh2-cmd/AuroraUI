@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+
+contact_links:
+
+- name: AuroraUI Documentation
+  url: https://mertcakh2-cmd.github.io/AuroraUI/
+  about: Read the documentation before opening an issue.
+
+- name: AuroraUI Repository
+  url: https://github.com/mertcakh2-cmd/AuroraUI
+  about: Explore the source code and examples.
