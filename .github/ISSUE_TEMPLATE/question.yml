@@ -1,0 +1,31 @@
+name: Question / Support
+description: Ask questions about using AuroraUI.
+title: "[QUESTION] "
+labels: ["question"]
+body:
+
+- type: textarea
+  id: question
+  attributes:
+  label: Your Question
+  description: What do you need help with?
+  placeholder: Ask your question...
+  validations:
+  required: true
+
+- type: textarea
+  id: code
+  attributes:
+  label: Relevant Code
+  description: Include the relevant AuroraUI code.
+  render: lua
+  validations:
+  required: false
+
+- type: textarea
+  id: tried
+  attributes:
+  label: What Have You Tried?
+  placeholder: Explain what you have already attempted.
+  validations:
+  required: false
