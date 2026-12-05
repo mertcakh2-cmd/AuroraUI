@@ -2,10 +2,8 @@ name: AuroraUI Website Deployment
 
 'on':
   push:
-    branches: [main]
-    paths:
-      - 'WebSite/**'
-      - '.github/workflows/pages.yml'
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,15 +14,21 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          path: WebSite
+          ref: main
+          fetch-depth: 0
 
-      - name: Deploy
-        id: deployment
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./WebSite
+
+      - name: Deploy Website
         uses: actions/deploy-pages@v4
