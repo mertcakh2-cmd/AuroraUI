@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuroraUI documentation</title>
+<style>
+:root{--bg:#0b0b10;--card:#15151c;--line:#2a2a36;--ink:#f0f0f5;--mute:#a2a2b6;--brand:#6366f1;--link:#a5b4fc}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link);text-decoration:none}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+header{position:fixed;inset:0 0 auto;height:56px;display:flex;align-items:center;gap:16px;padding:0 16px;background:rgba(11,11,16,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);z-index:5}
+header b{margin-right:auto;font-size:17px}
+#menu{display:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 11px;font:inherit;cursor:pointer}
+aside{position:fixed;top:56px;bottom:0;left:0;width:250px;overflow-y:auto;padding:16px;background:var(--bg);border-right:1px solid var(--line);z-index:4}
+aside input{width:100%;padding:8px 11px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit}
+aside h4{margin:20px 0 6px;font-size:13px;color:var(--mute)}
+aside a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);font-size:14px;transition:background .2s}
+aside a:hover{background:var(--card)}
+aside a.on{background:#26264a;color:#fff}
+main{margin-left:250px;padding:84px 24px 120px;max-width:1040px}
+h1{font-size:34px;letter-spacing:-.02em}
+.lead{color:var(--mute);margin:6px 0 20px}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+h2{font-size:23px;margin-bottom:14px;letter-spacing:-.01em}
+p{margin:12px 0}
+figure img{display:block;max-width:100%;height:auto;margin-bottom:14px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;color:#c7d2fe;overflow-wrap:anywhere}
+.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:12px 0}
+pre{overflow-x:auto;padding:40px 16px 16px;font-size:13px}
+pre code{color:var(--ink);overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);border:1px solid var(--line);color:var(--link);border-radius:6px;padding:2px 10px;font:12px system-ui;cursor:pointer}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.note{border:1px solid #7c6420;background:#221d0f;border-radius:8px;padding:12px 14px;margin:12px 0}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:800px){
+ #menu{display:block}
+ aside{transform:translateX(-100%);transition:transform .25s,visibility .25s;visibility:hidden}
+ aside.open{transform:none;visibility:visible}
+ main{margin-left:0;padding-left:16px;padding-right:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+ <button id="menu" type="button" aria-expanded="false">Menu</button>
+ <b>AuroraUI Docs</b>
+ <a href="../">Home</a>
+ <a href="https://github.com/mertcakh2-cmd/AuroraUI">GitHub</a>
+</header>
+<aside><input id="search" type="search" placeholder="Search docs" aria-label="Search docs"><nav><h4>Getting started</h4><a href="#install">Installation</a><a href="#first">Your first window</a><h4>Window</h4><a href="#window">Window options</a><a href="#nav">Tabs, channels and tags</a><a href="#keys">Key system</a><h4>Controls</h4><a href="#layout">Sections and text</a><a href="#buttons">Buttons</a><a href="#toggles">Toggle and checkbox</a><a href="#slider">Slider</a><a href="#stepper">Stepper and segmented</a><a href="#input">Input</a><a href="#dropdown">Dropdown</a><a href="#color">Color picker</a><a href="#keybind">Keybind</a><a href="#display">Progress, stats, code, images</a><h4>Extras</h4><a href="#feedback">Notifications and dialogs</a><a href="#themes">Themes and customization</a><a href="#config">Flags and configs</a><a href="#api">Element methods</a><a href="#icons">Icons</a><a href="#help">Troubleshooting</a></nav></aside>
+<main>
+<h1>Documentation</h1>
+<p class="lead">Build a Roblox interface with AuroraUI 2.0.</p>
+<p class="small">Pictures are illustrations of each control, not screenshots from Roblox.</p>
+<section id="install"><h2>Installation</h2><p>Load the library with one line. The link works once <code>src/AuroraUI.lua</code> is on the <code>main</code> branch of a public repository.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>local AuroraUI = loadstring(game:HttpGet(
+    &quot;https://raw.githubusercontent.com/mertcakh2-cmd/AuroraUI/main/src/AuroraUI.lua&quot;
+))()</code></pre></div><p><b>Roblox Studio:</b> LocalScripts cannot use <code>loadstring</code> this way. Create a ModuleScript named <code>AuroraUI</code> in ReplicatedStorage, paste the library into it, then:</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>local AuroraUI = require(game:GetService(&quot;ReplicatedStorage&quot;).AuroraUI)</code></pre></div></section><section id="first"><h2>Your first window</h2><p>Make a window, add a tab, then put controls in it.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Window = AuroraUI:CreateWindow({ Title = &quot;My Hub&quot;, Author = &quot;by you&quot;, Icon = &quot;sparkles&quot; })
+local Tab = Window:Tab({ Title = &quot;Main&quot;, Icon = &quot;house&quot; })
+
+Tab:Button({
+    Title = &quot;Hello&quot;,
+    Callback = function()
+        Window:Notify({ Title = &quot;Hi!&quot;, Content = &quot;It works.&quot; })
+    end,
+})</code></pre></div><p>Press <code>RightShift</code> to hide or show the window. On touch screens, use the minus button and the floating button that appears.</p></section><section id="window"><h2>Window options</h2><figure><img src="images/window.svg" alt="Illustration of window options" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Window = AuroraUI:CreateWindow({
+    Title = &quot;My Hub&quot;,
+    Size = UDim2.fromOffset(580, 400),
+    Theme = &quot;Dark&quot;,
+    ToggleKey = Enum.KeyCode.RightShift,
+    Search = true,
+    User = true,
+})</code></pre></div><div class="scroll"><table><tr><th>Option</th><th>What it does</th></tr><tr><td>Title, Author, Icon</td><td>Top bar content</td></tr><tr><td>Size, SidebarWidth</td><td>Dimensions</td></tr><tr><td>SidebarSide</td><td><code>"Right"</code> moves the sidebar</td></tr><tr><td>Resizable</td><td><code>false</code> removes the resize grip</td></tr><tr><td>ToggleKey</td><td>Show or hide key</td></tr><tr><td>Search</td><td>Tab search box</td></tr><tr><td>User</td><td><code>true</code> or <code>{ Name, Anonymous }</code></td></tr><tr><td>Folder</td><td>Folder for saved keys and configs</td></tr><tr><td>OnClose</td><td>Runs when the window is destroyed</td></tr></table></div><p>Methods: <code>Toggle()</code>, <code>SetVisible(bool)</code>, <code>SetTitle(text)</code>, <code>SetToggleKey(key)</code>, <code>SetScale(n)</code>, <code>SetTransparency(n)</code>, <code>SetSize(udim2)</code>, <code>Center()</code>, <code>Destroy()</code>.</p></section><section id="nav"><h2>Tabs, channels and tags</h2><figure><img src="images/navigation.svg" alt="Illustration of tabs, channels and tags" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Main = Window:Tab({ Title = &quot;Main&quot;, Icon = &quot;house&quot;, Badge = &quot;NEW&quot; })
+Window:Divider()
+local Community = Window:Channel({ Title = &quot;Community&quot;, Opened = true })
+local News = Community:Tab({ Title = &quot;news&quot; })
+
+Window:Section({ Title = &quot;Other&quot; })        -- sidebar heading
+Window:Tag({ Title = &quot;Beta&quot;, Color = Color3.fromRGB(250, 204, 21) })
+Main:SetBadge(&quot;3&quot;)
+Main:Select()</code></pre></div></section><section id="keys"><h2>Key system</h2><figure><img src="images/keysystem.svg" alt="Illustration of key system" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Window = AuroraUI:CreateWindow({
+    Title = &quot;My Hub&quot;,
+    KeySystem = {
+        Key = { &quot;key-one&quot;, &quot;key-two&quot; },
+        -- or KeyValidator = function(key) return key == &quot;secret&quot; end,
+        GetKeyLink = &quot;https://example.com/key&quot;,
+        SaveKey = true,
+    },
+})
+if not Window then return end  -- prompt was closed</code></pre></div><div class="note">A key check on the client is <b>not security</b>. It can be read or skipped. Protect anything valuable on the server.</div></section><section id="layout"><h2>Sections and text</h2><figure><img src="images/layout.svg" alt="Illustration of sections and text" width="480" loading="lazy"></figure><p>Every control can be added to a tab or a section.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Section = Tab:Section({ Title = &quot;Combat&quot;, Icon = &quot;swords&quot;, Opened = true })
+Section:Paragraph({ Title = &quot;Info&quot;, Desc = &quot;Some text&quot; })
+Section:Label(&quot;Plain label&quot;)
+Section:Divider({ Title = &quot;More&quot; })
+Section:Space(8)</code></pre></div><p>Most controls accept <code>Title</code>, <code>Desc</code>, <code>Icon</code>, <code>Flag</code> and <code>Locked</code>.</p></section><section id="buttons"><h2>Buttons</h2><figure><img src="images/button.svg" alt="Illustration of buttons" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Button({ Title = &quot;Run&quot;, Desc = &quot;Normal button&quot;, Callback = function() end })
+Section:Button({ Title = &quot;Primary&quot;, Variant = &quot;Primary&quot; })
+Section:Button({ Title = &quot;Danger&quot;, Variant = &quot;Danger&quot;, Confirm = true })
+Section:Button({ Title = &quot;Custom&quot;, Color = Color3.fromRGB(16, 185, 129) })
+
+Section:ButtonGroup({ Buttons = {
+    { Title = &quot;Save&quot;, Primary = true, Callback = function() end },
+    { Title = &quot;Cancel&quot;, Callback = function() end },
+} })</code></pre></div><p><code>Confirm = true</code> needs a second press within 3 seconds. <code>:Fire()</code> runs the callback from code.</p></section><section id="toggles"><h2>Toggle and checkbox</h2><figure><img src="images/toggle.svg" alt="Illustration of toggle and checkbox" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Toggle = Section:Toggle({ Title = &quot;Enabled&quot;, Value = true, Flag = &quot;enabled&quot;,
+    Callback = function(on) print(on) end })
+Section:Checkbox({ Title = &quot;Auto save&quot;, Value = true, Callback = function(on) end })
+
+Toggle:Set(false)
+print(Toggle:Get())</code></pre></div></section><section id="slider"><h2>Slider</h2><figure><img src="images/slider.svg" alt="Illustration of slider" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Slider({
+    Title = &quot;Walk speed&quot;,
+    Step = 1,
+    Suffix = &quot;&quot;,
+    Value = { Min = 16, Max = 100, Default = 48 },
+    Callback = function(number) end,
+})</code></pre></div><p>Drag the bar, or type a number in the box.</p></section><section id="stepper"><h2>Stepper and segmented</h2><figure><img src="images/stepper.svg" alt="Illustration of stepper and segmented" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Stepper({ Title = &quot;Squad size&quot;, Min = 1, Max = 8, Step = 1, Value = 4,
+    Callback = function(n) end })
+Section:Segmented({ Title = &quot;Quality&quot;, Values = { &quot;Low&quot;, &quot;Medium&quot;, &quot;High&quot; }, Value = &quot;Medium&quot;,
+    Callback = function(choice) end })</code></pre></div></section><section id="input"><h2>Input</h2><figure><img src="images/input.svg" alt="Illustration of input" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Input({
+    Title = &quot;Nickname&quot;,
+    Placeholder = &quot;Type a name&quot;,
+    Numeric = false,
+    MultiLine = false,
+    Callback = function(text) end,
+})</code></pre></div><p>The callback runs when the box loses focus.</p></section><section id="dropdown"><h2>Dropdown</h2><figure><img src="images/dropdown.svg" alt="Illustration of dropdown" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Maps = Section:Dropdown({
+    Title = &quot;Map&quot;,
+    Values = { &quot;Forest&quot;, &quot;Desert&quot;, &quot;City&quot; },
+    Value = &quot;Forest&quot;,
+    Search = true,
+    Multi = false,   -- true: Value and the callback use a list
+    Callback = function(choice) end,
+})
+Maps:Refresh({ &quot;City&quot;, &quot;Space&quot; })</code></pre></div></section><section id="color"><h2>Color picker</h2><figure><img src="images/colorpicker.svg" alt="Illustration of color picker" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Colorpicker({
+    Title = &quot;Color&quot;,
+    Default = Color3.fromRGB(99, 102, 241),
+    Transparency = 0,   -- leave out to hide the transparency bar
+    Callback = function(color, transparency) end,
+})</code></pre></div></section><section id="keybind"><h2>Keybind</h2><figure><img src="images/keybind.svg" alt="Illustration of keybind" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>Section:Keybind({
+    Title = &quot;Quick action&quot;,
+    Value = &quot;G&quot;,
+    Callback = function(key) end,         -- key was pressed
+    ChangedCallback = function(key) end,  -- binding changed
+})</code></pre></div><p>While rebinding, Escape or Backspace clears the key.</p></section><section id="display"><h2>Progress, stats, code, images</h2><figure><img src="images/display.svg" alt="Illustration of progress, stats, code, images" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>local Bar = Section:ProgressBar({ Title = &quot;Loading&quot;, Value = 65 })
+local Coins = Section:Stat({ Title = &quot;Coins&quot;, Value = 1250 })
+Section:Code({ Title = &quot;Snippet&quot;, Code = &quot;print(&#x27;hi&#x27;)&quot; })
+Section:Image({ Image = &quot;rbxassetid://YOUR_IMAGE_ID&quot;, Height = 120 })
+
+Bar:Set(80)
+Coins:Set(1300)</code></pre></div></section><section id="feedback"><h2>Notifications and dialogs</h2><figure><img src="images/feedback.svg" alt="Illustration of notifications and dialogs" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>AuroraUI:Notify({ Title = &quot;Saved&quot;, Content = &quot;Config written.&quot;, Type = &quot;Success&quot;, Duration = 4 })
+-- Type: &quot;Success&quot;, &quot;Warning&quot;, &quot;Error&quot;, or leave it out
+
+Window:Dialog({
+    Title = &quot;Close window?&quot;,
+    Content = &quot;The interface will be removed.&quot;,
+    Buttons = {
+        { Title = &quot;Cancel&quot; },
+        { Title = &quot;Close&quot;, Primary = true, Callback = function() Window:Destroy() end },
+    },
+})
+
+local Mark = AuroraUI:Watermark({ Text = &quot;My Hub&quot; })
+Mark:SetText(&quot;My Hub | ready&quot;)</code></pre></div></section><section id="themes"><h2>Themes and customization</h2><figure><img src="images/themes.svg" alt="Illustration of themes and customization" width="480" loading="lazy"></figure><div class="code"><button class="copy" type="button">Copy</button><pre><code>AuroraUI:SetTheme(&quot;Ocean&quot;)
+AuroraUI:SetAccent(Color3.fromRGB(255, 90, 140))  -- nil restores
+AuroraUI:SetRadius(0)           -- 0 to 16
+AuroraUI:SetFont(&quot;BuilderSans&quot;) -- Gotham, SourceSans, BuilderSans, Mono
+AuroraUI:SetAnimationSpeed(1)   -- 0 is instant
+
+AuroraUI:AddTheme(&quot;Mine&quot;, { Accent = Color3.fromRGB(34, 211, 238) })</code></pre></div><p>Theme keys: <code>Background</code>, <code>Sidebar</code>, <code>Element</code>, <code>Hover</code>, <code>Stroke</code>, <code>Text</code>, <code>SubText</code>, <code>Accent</code>.</p></section><section id="config"><h2>Flags and configs</h2><p>Give a control a <code>Flag</code> to include it in saved configs.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>AuroraUI.Flags.enabled:Set(true)
+local ok, err = AuroraUI:SaveConfig(&quot;default&quot;)
+local ok, err = AuroraUI:LoadConfig(&quot;default&quot;)</code></pre></div><div class="note">Saving needs <code>writefile</code> and <code>readfile</code>. Normal Roblox Studio does not provide them, so both calls return <code>false</code> there.</div></section><section id="api"><h2>Element methods</h2><div class="scroll"><table><tr><th>Method</th><th>Works on</th></tr><tr><td>SetTitle, SetDesc</td><td>Card controls</td></tr><tr><td>SetVisible, Lock, Unlock, Destroy</td><td>Card controls</td></tr><tr><td>Get, Set</td><td>Toggle, Checkbox, Slider, Stepper, Segmented, Input, Dropdown, Colorpicker, Keybind, ProgressBar, Stat, Code</td></tr><tr><td>Fire</td><td>Button</td></tr><tr><td>Refresh</td><td>Dropdown</td></tr></table></div><p>Divider, Space, Image and ButtonGroup return plain Roblox frames.</p></section><section id="icons"><h2>Icons</h2><p>Named icons come from <a href="https://github.com/Footagesus/Icons">Footagesus/Icons</a>. Lucide is the default.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code>Icon = &quot;house&quot;
+Icon = &quot;solar:wind-bold&quot;
+Icon = &quot;sfsymbols:HouseFill&quot;
+Icon = &quot;rbxassetid://YOUR_IMAGE_ID&quot;</code></pre></div><p>In Studio, pass your own module with an <code>Icon2(name)</code> function to <code>AuroraUI:SetIconProvider(module)</code>.</p></section><section id="help"><h2>Troubleshooting</h2><div class="scroll"><table><tr><th>Problem</th><th>Try this</th></tr><tr><td>Library does not load</td><td>Check the repository is public and the file path is <code>src/AuroraUI.lua</code></td></tr><tr><td>Icons are missing</td><td>See the Icons section; Studio needs an icon provider</td></tr><tr><td><code>Window</code> is nil</td><td>The key prompt was closed</td></tr><tr><td>Window is hidden</td><td>Press the toggle key or the floating button</td></tr></table></div></section>
+</main>
+<script>
+const side=document.querySelector('aside'),menu=document.getElementById('menu');
+const links=[...side.querySelectorAll('nav a')],sections=[...document.querySelectorAll('main section')];
+const setMenu=open=>{side.classList.toggle('open',open);menu.setAttribute('aria-expanded',open)};
+menu.onclick=()=>setMenu(!side.classList.contains('open'));
+links.forEach(a=>a.onclick=()=>setMenu(false));
+document.getElementById('search').oninput=e=>{
+  const q=e.target.value.toLowerCase();
+  links.forEach((a,i)=>a.hidden=!sections[i].textContent.toLowerCase().includes(q));
+};
+function spy(){
+  let current=sections[0];
+  sections.forEach(s=>{if(s.getBoundingClientRect().top<140)current=s});
+  links.forEach(a=>a.classList.toggle('on',a.hash==='#'+current.id));
+}
+addEventListener('scroll',spy,{passive:true});spy();
+document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{
+  const code=b.nextElementSibling.firstElementChild;
+  try{await navigator.clipboard.writeText(code.textContent);b.textContent='Copied'}
+  catch{getSelection().selectAllChildren(code);b.textContent='Selected'}
+  setTimeout(()=>b.textContent='Copy',1600);
+});
+</script>
+</body>
+</html>
