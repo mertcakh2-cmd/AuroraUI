@@ -1,34 +1,35 @@
 name: AuroraUI Website Deployment
 
 'on':
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+push:
+branches:
+- main
+workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+contents: read
+pages: write
+id-token: write
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
+deploy:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+steps:
+  - name: Checkout SHA-256 Repository
+    run: |
+      git init --object-format=sha256 .
+      git remote add origin https://github.com/${{ github.repository }}.git
+      git fetch origin main
+      git checkout -B main FETCH_HEAD
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+  - name: Configure GitHub Pages
+    uses: actions/configure-pages@v5
 
-      - name: Upload Website
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./WebSite
+  - name: Upload Website
+    uses: actions/upload-pages-artifact@v3
+    with:
+      path: ./WebSite
 
-      - name: Deploy Website
-        uses: actions/deploy-pages@v4
+  - name: Deploy Website
+    uses: actions/deploy-pages@v4
