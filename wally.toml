@@ -1,0 +1,15 @@
+[package]
+name = "mertcakh2/auroraui"
+version = "2.0.0"
+description = "A modern, smooth, mobile-friendly interface library for Roblox."
+license = "MIT"
+
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+homepage = "https://mertcakh2-cmd.github.io/AuroraUI/"
+repository = "https://github.com/mertcakh2-cmd/AuroraUI"
+
+exclude = ["WebSite", "example", ".github"]
+
+[dependencies]
