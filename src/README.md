@@ -1,0 +1,9 @@
+<h1>🏅SOURCE CODE IN HERE</h1>
+
+THIS IS THE SOURCE CODE OF AuroraUI 
+U can Change Or Fork To Change It make it good
+## WARNING!
+by Changing the code you can make the code ERROR
+> [!NOTE]
+> THIS IS THE ORIGINAL DO NOT COPY JUST MODIFY AND MAKE YOUR OWN
+> DONT BE OUR REFLECTIONS BE YOUR OWN
