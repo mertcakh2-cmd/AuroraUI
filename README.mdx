@@ -1,0 +1,213 @@
+<div align="center">
+
+# ✨ AuroraUI
+
+**A modern, smooth, mobile-friendly interface library for Roblox**
+
+![Version](https://img.shields.io/badge/version-1.0.0-6366f1?style=for-the-badge)
+![Luau](https://img.shields.io/badge/Luau-Roblox-00A2FF?style=for-the-badge&logo=lua&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge)
+![Mobile](https://img.shields.io/badge/touch-ready-f43f5e?style=for-the-badge)
+
+[Quick start](#-quick-start) • [Window](#-window) • [Elements](#-elements) • [API](#-element-api) • [Themes](#-themes) • [Icons](#-icons)
+
+</div>
+
+---
+
+## 🌟 Features
+
+| | |
+|---|---|
+| 🪟 Draggable, resizable window | 📱 Touch support and auto scaling |
+| 🗂️ Tabs and collapsible channels | 🔑 Key system with saved keys |
+| 🏷️ Tags and ➖ dividers | 🎨 5 themes, live switching |
+| 🎚️ Sliders, toggles, buttons | ⌨️ Inputs and keybinds |
+| 📋 Single and multi dropdowns with search | 🌈 HSV color picker with transparency |
+| 🔔 Notifications and dialogs | 💾 Flags and config save/load |
+
+## 🚀 Quick start
+
+```lua
+local AuroraUI = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/mertcakh2-cmd/AuroraUI/main/src/AuroraUI.lua"
+))()
+
+local Window = AuroraUI:CreateWindow({ Title = "My Hub", Icon = "sparkles" })
+local Tab = Window:Tab({ Title = "Main", Icon = "house" })
+
+Tab:Button({
+    Title = "Hello",
+    Callback = function()
+        Window:Notify({ Title = "Hi!", Content = "It works." })
+    end,
+})
+```
+
+The full demo is in [`example/example.lua`](example/example.lua).
+
+### Roblox Studio
+
+`loadstring` and `HttpGet` are not available to LocalScripts. Put `src/AuroraUI.lua` in a **ModuleScript** named `AuroraUI` inside ReplicatedStorage, then:
+
+```lua
+local AuroraUI = require(game:GetService("ReplicatedStorage").AuroraUI)
+```
+
+For named icons in Studio, give the library an icon module that has an `Icon2(name)` function with `AuroraUI:SetIconProvider(module)`. `rbxassetid://` icons work without one.
+
+## 🪟 Window
+
+```lua
+local Window = AuroraUI:CreateWindow({
+    Title = "My Hub",
+    Author = "by me",
+    Icon = "sparkles",
+    Theme = "Dark",
+    Size = UDim2.fromOffset(580, 400),
+    SidebarWidth = 150,
+    Resizable = true,
+    ToggleKey = Enum.KeyCode.RightShift,
+    Folder = "MyHub",
+    OnClose = function() end,
+})
+```
+
+| Method | Description |
+|---|---|
+| `Window:Tab({ Title, Icon })` | Add a tab |
+| `Window:Channel({ Title, Opened })` | Collapsible group; add pages with `Channel:Tab()` |
+| `Window:Section({ Title })` | Sidebar heading |
+| `Window:Divider()` | Sidebar divider |
+| `Window:Tag({ Title, Icon, Color })` | Top bar badge (`SetTitle`, `SetColor`, `Destroy`) |
+| `Window:Dialog({ Title, Content, Buttons })` | Modal dialog |
+| `Window:Notify({ Title, Content, Icon, Duration })` | Notification |
+| `Window:Toggle()` / `Window:SetVisible(bool)` | Show or hide |
+| `Window:SetToggleKey(key)` / `Window:SetTitle(text)` | Update settings |
+| `Window:Destroy()` | Remove the window |
+
+## 🔑 Key system
+
+```lua
+KeySystem = {
+    Title = "Key System",
+    Description = "Enter your key",
+    Key = { "key-one", "key-two" },
+    -- or: KeyValidator = function(key) return key == "secret" end,
+    GetKeyLink = "https://example.com/key",
+    SaveKey = true,
+    FileName = "key",
+}
+```
+
+`CreateWindow` waits for a valid key and returns `nil` if the prompt is closed. `SaveKey` needs an environment with a file API.
+
+> ⚠️ A key check that runs on the client is **not security**. Anyone can read or skip it. Protect anything valuable on the server.
+
+## 🧩 Elements
+
+Add elements to a tab or a section. All accept `Title`, `Desc`, `Icon`, `Flag` and `Locked` unless noted.
+
+```lua
+local Section = Tab:Section({ Title = "Combat", Icon = "swords", Opened = true })
+
+Section:Paragraph({ Title = "Info", Desc = "Some text" })
+Section:Label("Plain label")
+Section:Divider({ Title = "More" })
+Section:Space(8)
+
+Section:Button({ Title = "Run", Callback = function() end })
+
+Section:Toggle({ Title = "Enabled", Value = false, Callback = function(on) end })
+
+Section:Slider({
+    Title = "Speed", Step = 1, Suffix = "",
+    Value = { Min = 0, Max = 100, Default = 16 },
+    Callback = function(number) end,
+})
+
+Section:Input({ Title = "Name", Placeholder = "...", Numeric = false, MultiLine = false,
+    Callback = function(text) end })
+
+Section:Dropdown({ Title = "Mode", Values = { "A", "B" }, Value = "A",
+    Multi = false, Search = true, Callback = function(choice) end })
+
+Section:Colorpicker({ Title = "Color", Default = Color3.new(1, 0, 0), Transparency = 0,
+    Callback = function(color, transparency) end })
+
+Section:Keybind({ Title = "Key", Value = "G",
+    Callback = function(key) end, ChangedCallback = function(key) end })
+
+Section:ProgressBar({ Title = "Progress", Value = 50 })
+
+Section:Code({ Title = "Snippet", Code = "print('hi')" })
+```
+
+## 🛠 Element API
+
+| Method | Works on |
+|---|---|
+| `:SetTitle(text)`, `:SetDesc(text)` | All cards |
+| `:SetVisible(bool)`, `:Lock()`, `:Unlock()`, `:Destroy()` | All cards |
+| `:Get()`, `:Set(value)` | Toggle, Slider, Input, Dropdown, Colorpicker, Keybind, ProgressBar, Code |
+| `:Fire()` | Button |
+| `:Refresh(values)` | Dropdown |
+
+### 💾 Flags and configs
+
+```lua
+AuroraUI.Flags.speed:Set(50)
+AuroraUI:SaveConfig("default")
+AuroraUI:LoadConfig("default")
+```
+
+Both return `ok, error`, and need `writefile` / `readfile`.
+
+## 🎨 Themes
+
+Built in: `Dark`, `Midnight`, `Rose`, `Emerald`, `Light`.
+
+```lua
+AuroraUI:AddTheme("Ocean", {
+    Background = Color3.fromRGB(8, 20, 30),
+    Accent = Color3.fromRGB(34, 211, 238),
+})
+AuroraUI:SetTheme("Ocean")
+```
+
+Keys: `Background`, `Sidebar`, `Element`, `Hover`, `Stroke`, `Text`, `SubText`, `Accent`. Tags keep the color they were created with.
+
+## 🖼 Icons
+
+Powered by [Footagesus/Icons](https://github.com/Footagesus/Icons). Lucide is the default; other packs use a prefix.
+
+```lua
+Icon = "house"                  -- lucide
+Icon = "solar:wind-bold"        -- solar
+Icon = "sfsymbols:HouseFill"    -- SF Symbols
+Icon = "rbxassetid://123456"    -- your own image
+```
+
+Packs: `lucide`, `solar`, `craft`, `geist`, `sfsymbols`, `gravity`.
+
+## 📁 Structure
+
+```
+AuroraUI/
+├── src/AuroraUI.lua
+├── example/example.lua
+├── README.md
+├── README.mdx
+└── LICENSE
+```
+
+## 📜 Credits
+
+- Icons: [Footagesus/Icons](https://github.com/Footagesus/Icons)
+- Design inspiration: [WindUI](https://github.com/Footagesus/WindUI)
+
+<div align="center">
+
+Made by [mertcakh2-cmd](https://github.com/mertcakh2-cmd) • ⭐ Star the repo if you like it
+
+</div>
