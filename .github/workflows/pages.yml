@@ -1,44 +1,30 @@
 name: AuroraUI Website Deployment
 
-on:
-push:
-branches:
-- main
-paths:
-- 'WebSite/**'
-- '.github/workflows/pages.yml'
-
-workflow_dispatch:
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'WebSite/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
 
 permissions:
-contents: read
-pages: write
-id-token: write
-
-concurrency:
-group: github-pages
-cancel-in-progress: true
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
-deploy:
-runs-on: ubuntu-latest
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-environment:
-  name: github-pages
-  url: ${{ steps.deployment.outputs.page_url }}
+      - uses: actions/configure-pages@v5
 
-steps:
-  - name: Checkout Repository
-    uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: WebSite
 
-  - name: Configure GitHub Pages
-    uses: actions/configure-pages@v5
-
-  - name: Upload AuroraUI Website
-    uses: actions/upload-pages-artifact@v3
-    with:
-      path: ./WebSite
-
-  - name: Deploy to GitHub Pages
-    id: deployment
-    uses: actions/deploy-pages@v4
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
