@@ -1,0 +1,45 @@
+name: Feature Request
+description: Suggest a new feature for AuroraUI.
+title: "[FEATURE] "
+labels: ["enhancement"]
+body:
+
+- type: markdown
+  attributes:
+  value: |
+  Have an idea to improve AuroraUI? We'd love to hear it!
+
+- type: textarea
+  id: problem
+  attributes:
+  label: Problem
+  description: What problem would this feature solve?
+  placeholder: Explain the problem...
+  validations:
+  required: true
+
+- type: textarea
+  id: solution
+  attributes:
+  label: Proposed Solution
+  description: Describe your suggested feature.
+  placeholder: I would like AuroraUI to...
+  validations:
+  required: true
+
+- type: textarea
+  id: alternatives
+  attributes:
+  label: Alternatives
+  description: Have you considered other solutions?
+  validations:
+  required: false
+
+- type: textarea
+  id: examples
+  attributes:
+  label: Examples
+  description: Add code examples, screenshots, or references.
+  render: lua
+  validations:
+  required: false
