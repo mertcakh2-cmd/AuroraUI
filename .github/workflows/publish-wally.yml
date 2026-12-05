@@ -1,0 +1,86 @@
+name: Publish AuroraUI to Wally
+
+'on':
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and Publish Package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Validate Package Structure
+        run: |
+          test -f wally.toml || {
+            echo "ERROR: wally.toml is missing"
+            exit 1
+          }
+
+          test -f src/init.lua || {
+            echo "ERROR: src/init.lua is missing"
+            exit 1
+          }
+
+          test -f src/AuroraUI.lua || {
+            echo "ERROR: src/AuroraUI.lua is missing"
+            exit 1
+          }
+
+      - name: Validate Version Tag
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          VERSION=$(python3 -c \
+            'import tomllib; print(tomllib.load(open("wally.toml","rb"))["package"]["version"])')
+
+          TAG="${GITHUB_REF_NAME#v}"
+
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "ERROR: Git tag ($TAG) does not match wally.toml ($VERSION)"
+            exit 1
+          fi
+
+      - name: Install Rokit
+        run: |
+          curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Install Wally
+        run: |
+          export PATH="$HOME/.rokit/bin:$PATH"
+          rokit add --global wally
+          echo "Wally installation completed."
+
+      - name: Check Wally
+        run: |
+          wally --version
+          wally package --list
+
+      - name: Publish to Wally Registry
+        env:
+          WALLY_AUTH_TOKEN: ${{ secrets.WALLY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$WALLY_AUTH_TOKEN" ]; then
+            echo "ERROR: WALLY_AUTH_TOKEN secret is missing."
+            exit 1
+          fi
+
+          wally publish --token "$WALLY_AUTH_TOKEN"
+
+      - name: Publication Summary
+        run: |
+          echo "AuroraUI successfully published to Wally!"
