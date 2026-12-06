@@ -1,5 +1,5 @@
 --[[
-    AuroraUI  v2.0.0
+    AuroraUI  v2.1.0
     A modern, smooth interface library for Roblox.
     https://github.com/mertcakh2-cmd/AuroraUI
     Icons: https://github.com/Footagesus/Icons (MIT)
@@ -13,11 +13,15 @@ local HttpService = game:GetService("HttpService")
 local ICONS_URL = "https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"
 
 local Library = {
-    Version = "2.0.0",
+    Version = "2.1.0",
     Radius = 6,           -- corner roundness: 0 = square, 8 = soft, 14 = very round
     FontName = "Gotham",
     Animation = 1,        -- tween speed multiplier: 0 = instant
     AccentOverride = nil,
+    Shading = 1,          -- gradient strength: 0 = flat, 1 = default, 2 = strong
+    Shadow = true,        -- soft drop shadow behind windows
+    Scale = 1,
+    Transparency = 0,
     Flags = {},
     Windows = {},
     ThemeName = "Dark",
@@ -31,23 +35,33 @@ local function rgb(r, g, b)
     return Color3.fromRGB(r, g, b)
 end
 
-local function makeTheme(bg, side, element, hover, stroke, text, sub, accent)
+local function makeTheme(bg, side, element, hover, stroke, text, sub, accent, accent2)
     return {
         Background = bg, Sidebar = side, Element = element, Hover = hover,
-        Stroke = stroke, Text = text, SubText = sub, Accent = accent,
+        Stroke = stroke, Text = text, SubText = sub, Accent = accent, Accent2 = accent2,
     }
 end
 
 Library.Themes = {
-    Dark = makeTheme(rgb(17, 17, 21), rgb(22, 22, 27), rgb(29, 29, 36), rgb(39, 39, 48), rgb(50, 50, 62), rgb(240, 240, 245), rgb(150, 150, 165), rgb(99, 102, 241)),
-    Midnight = makeTheme(rgb(11, 14, 26), rgb(15, 19, 34), rgb(22, 28, 48), rgb(31, 39, 66), rgb(43, 53, 87), rgb(232, 238, 255), rgb(135, 148, 190), rgb(56, 139, 253)),
-    Rose = makeTheme(rgb(24, 15, 19), rgb(31, 19, 25), rgb(42, 26, 34), rgb(55, 34, 45), rgb(74, 45, 60), rgb(255, 238, 244), rgb(190, 145, 162), rgb(244, 80, 130)),
-    Emerald = makeTheme(rgb(12, 19, 17), rgb(16, 25, 22), rgb(23, 35, 31), rgb(31, 47, 41), rgb(44, 66, 57), rgb(235, 250, 244), rgb(137, 172, 160), rgb(16, 185, 129)),
-    Carbon = makeTheme(rgb(10, 10, 10), rgb(15, 15, 15), rgb(22, 22, 22), rgb(34, 34, 34), rgb(46, 46, 46), rgb(245, 245, 245), rgb(145, 145, 145), rgb(255, 115, 40)),
-    Ocean = makeTheme(rgb(7, 20, 28), rgb(10, 27, 37), rgb(15, 37, 50), rgb(22, 52, 69), rgb(34, 72, 92), rgb(230, 248, 255), rgb(128, 170, 188), rgb(14, 165, 200)),
-    Amethyst = makeTheme(rgb(18, 13, 28), rgb(24, 17, 37), rgb(33, 24, 50), rgb(45, 33, 68), rgb(63, 47, 92), rgb(244, 238, 255), rgb(167, 150, 196), rgb(147, 84, 240)),
-    Light = makeTheme(rgb(246, 246, 249), rgb(236, 236, 241), rgb(255, 255, 255), rgb(240, 240, 246), rgb(214, 214, 224), rgb(28, 28, 36), rgb(105, 105, 122), rgb(79, 70, 229)),
+    Dark = makeTheme(rgb(17, 17, 21), rgb(22, 22, 27), rgb(29, 29, 36), rgb(39, 39, 48), rgb(50, 50, 62), rgb(240, 240, 245), rgb(150, 150, 165), rgb(99, 102, 241), rgb(168, 85, 247)),
+    Midnight = makeTheme(rgb(11, 14, 26), rgb(15, 19, 34), rgb(22, 28, 48), rgb(31, 39, 66), rgb(43, 53, 87), rgb(232, 238, 255), rgb(135, 148, 190), rgb(56, 139, 253), rgb(99, 102, 241)),
+    Graphite = makeTheme(rgb(20, 22, 26), rgb(26, 29, 34), rgb(34, 38, 45), rgb(45, 50, 58), rgb(60, 66, 76), rgb(236, 240, 246), rgb(148, 156, 170), rgb(96, 165, 250), rgb(129, 140, 248)),
+    Rose = makeTheme(rgb(24, 15, 19), rgb(31, 19, 25), rgb(42, 26, 34), rgb(55, 34, 45), rgb(74, 45, 60), rgb(255, 238, 244), rgb(190, 145, 162), rgb(244, 80, 130), rgb(251, 113, 133)),
+    Sunset = makeTheme(rgb(22, 13, 17), rgb(29, 17, 22), rgb(40, 24, 30), rgb(53, 32, 40), rgb(72, 43, 54), rgb(255, 240, 236), rgb(190, 152, 150), rgb(251, 113, 60), rgb(236, 72, 153)),
+    Crimson = makeTheme(rgb(18, 10, 10), rgb(24, 13, 13), rgb(34, 19, 19), rgb(46, 26, 26), rgb(66, 36, 36), rgb(255, 236, 236), rgb(184, 142, 142), rgb(239, 68, 68), rgb(249, 115, 22)),
+    Emerald = makeTheme(rgb(12, 19, 17), rgb(16, 25, 22), rgb(23, 35, 31), rgb(31, 47, 41), rgb(44, 66, 57), rgb(235, 250, 244), rgb(137, 172, 160), rgb(16, 185, 129), rgb(34, 211, 238)),
+    Carbon = makeTheme(rgb(10, 10, 10), rgb(15, 15, 15), rgb(22, 22, 22), rgb(34, 34, 34), rgb(46, 46, 46), rgb(245, 245, 245), rgb(145, 145, 145), rgb(255, 115, 40), rgb(251, 191, 36)),
+    Ocean = makeTheme(rgb(7, 20, 28), rgb(10, 27, 37), rgb(15, 37, 50), rgb(22, 52, 69), rgb(34, 72, 92), rgb(230, 248, 255), rgb(128, 170, 188), rgb(14, 165, 200), rgb(45, 212, 191)),
+    Amethyst = makeTheme(rgb(18, 13, 28), rgb(24, 17, 37), rgb(33, 24, 50), rgb(45, 33, 68), rgb(63, 47, 92), rgb(244, 238, 255), rgb(167, 150, 196), rgb(147, 84, 240), rgb(217, 70, 239)),
+    Neon = makeTheme(rgb(10, 8, 20), rgb(14, 11, 28), rgb(21, 17, 40), rgb(30, 25, 56), rgb(52, 42, 92), rgb(240, 236, 255), rgb(150, 140, 190), rgb(0, 229, 255), rgb(217, 70, 239)),
+    Sakura = makeTheme(rgb(252, 244, 247), rgb(247, 235, 240), rgb(255, 255, 255), rgb(252, 240, 245), rgb(236, 214, 224), rgb(60, 30, 42), rgb(150, 110, 128), rgb(236, 72, 153), rgb(244, 114, 182)),
+    Light = makeTheme(rgb(246, 246, 249), rgb(236, 236, 241), rgb(255, 255, 255), rgb(240, 240, 246), rgb(214, 214, 224), rgb(28, 28, 36), rgb(105, 105, 122), rgb(79, 70, 229), rgb(139, 92, 246)),
 }
+
+local builtinThemes = {}
+for name in pairs(Library.Themes) do
+    builtinThemes[name] = true
+end
 
 -- Every themed property is recorded so SetTheme can repaint live.
 -- Entries are removed when the instance is destroyed.
@@ -55,14 +69,20 @@ local themed = {}
 
 local function theme()
     local base = Library.Themes[Library.ThemeName] or Library.Themes.Dark
-    if not Library.AccentOverride then
+    local override = Library.AccentOverride
+    if not override and base.Accent2 then
         return base
     end
     local copy = {}
     for key, color in pairs(base) do
         copy[key] = color
     end
-    copy.Accent = Library.AccentOverride
+    if override then
+        copy.Accent = override
+        local h, s, v = override:ToHSV()
+        copy.Accent2 = Color3.fromHSV((h + 0.07) % 1, s, v)
+    end
+    copy.Accent2 = copy.Accent2 or copy.Accent
     return copy
 end
 
@@ -186,6 +206,38 @@ local function tween(instance, props, duration, style)
     )
     t:Play()
     return t
+end
+
+-- Gradients are registered so theme, accent and shading changes repaint them.
+local gradients = {}
+
+local function gradient(instance, rotation, getColors)
+    local object = create("UIGradient", { Rotation = rotation or 0, Parent = instance })
+    local function apply()
+        object.Color = getColors()
+    end
+    gradients[object] = apply
+    object.Destroying:Connect(function()
+        gradients[object] = nil
+    end)
+    apply()
+    return object
+end
+
+-- Accent -> Accent2. The object's own colour must be white.
+local function accentGradient(instance, rotation)
+    return gradient(instance, rotation or 0, function()
+        local colors = theme()
+        return ColorSequence.new(colors.Accent, colors.Accent2)
+    end)
+end
+
+-- Soft shading: multiplies the base colour (never brightens it). Strength follows Library.Shading.
+local function shadeGradient(instance, amount, rotation)
+    return gradient(instance, rotation or 90, function()
+        local d = math.clamp(1 - amount * Library.Shading, 0, 1)
+        return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(d, d, d))
+    end)
 end
 
 local function safeCall(callback, ...)
@@ -398,6 +450,7 @@ function Library:Notify(config)
         Position = UDim2.new(1.2, 0, 0, 0),
         Theme = { BackgroundColor3 = "Element" },
     }, { corner(10), stroke(), padding(12) })
+    shadeGradient(card, 0.16)
     local kinds = {
         Success = { rgb(34, 197, 94), "circle-check" },
         Warning = { rgb(250, 190, 20), "triangle-alert" },
@@ -408,6 +461,17 @@ function Library:Notify(config)
     if kind then
         themed[image] = nil
         image.ImageColor3 = kind[1]
+    end
+    local accentBar = create("Frame", {
+        Parent = card,
+        Position = UDim2.new(0, -12, 0, 1),
+        Size = UDim2.fromOffset(3, 22),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+    }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    if kind then
+        accentBar.BackgroundColor3 = kind[1]
+    else
+        accentGradient(accentBar, 90)
     end
     local column = create("Frame", {
         Parent = card,
@@ -464,54 +528,27 @@ local function ensureFolder()
     end
 end
 
-function Library:SaveConfig(name)
-    if not hasFiles() then
-        return false, "file API unavailable"
-    end
-    local data = {}
-    for flag, element in pairs(self.Flags) do
-        local value = element:Get()
-        if element.Type == "Colorpicker" then
-            data[flag] = { hex = value:ToHex(), alpha = element.Transparency }
-        elseif element.Type == "Keybind" then
-            data[flag] = value and value.Name or "None"
-        else
-            data[flag] = value
-        end
-    end
-    local ok, err = pcall(function()
-        ensureFolder()
-        writefile(Library.Folder .. "/" .. name .. ".json", HttpService:JSONEncode(data))
-    end)
-    return ok, err
-end
-
-function Library:LoadConfig(name)
-    if not hasFiles() then
-        return false, "file API unavailable"
-    end
-    local ok, err = pcall(function()
-        local data = HttpService:JSONDecode(readfile(Library.Folder .. "/" .. name .. ".json"))
-        for flag, value in pairs(data) do
-            local element = self.Flags[flag]
-            if element then
-                if element.Type == "Colorpicker" then
-                    element:Set(Color3.fromHex(value.hex), value.alpha)
-                else
-                    element:Set(value)
-                end
-            end
-        end
-    end)
-    return ok, err
-end
-
 ---------------------------------------------------------------------------
 -- Themes API
 ---------------------------------------------------------------------------
 local themeListeners = {}
+local settingsListeners = {}
+
+-- Controls built by ThemeManager / SettingsTab register here to stay in sync.
+function Library:OnSettingsChanged(callback)
+    table.insert(settingsListeners, callback)
+end
+
+local function settingsChanged()
+    for _, callback in ipairs(settingsListeners) do
+        pcall(callback)
+    end
+end
 
 local function repaint()
+    for _, apply in pairs(gradients) do
+        apply()
+    end
     local colors = theme()
     for instance, map in pairs(themed) do
         for property, key in pairs(map) do
@@ -529,6 +566,7 @@ function Library:SetTheme(name)
     end
     self.ThemeName = name
     repaint()
+    settingsChanged()
     return true
 end
 
@@ -536,6 +574,7 @@ end
 function Library:SetAccent(color)
     self.AccentOverride = color
     repaint()
+    settingsChanged()
 end
 
 function Library:SetRadius(radius)
@@ -543,6 +582,7 @@ function Library:SetRadius(radius)
     for instance, base in pairs(cornered) do
         instance.CornerRadius = radiusFor(base)
     end
+    settingsChanged()
 end
 
 function Library:SetFont(name)
@@ -553,6 +593,7 @@ function Library:SetFont(name)
     for instance, weight in pairs(fonted) do
         instance.Font = font(weight)
     end
+    settingsChanged()
     return true
 end
 
@@ -567,6 +608,38 @@ end
 
 function Library:SetAnimationSpeed(multiplier)
     self.Animation = math.clamp(multiplier, 0, 3)
+    settingsChanged()
+end
+
+-- 0 = flat colours, 1 = default, 2 = strong gradients
+function Library:SetShading(amount)
+    self.Shading = math.clamp(amount, 0, 2)
+    repaint()
+    settingsChanged()
+end
+
+function Library:SetShadow(enabled)
+    self.Shadow = enabled == true
+    for _, window in ipairs(self.Windows) do
+        window:SetShadow(self.Shadow)
+    end
+    settingsChanged()
+end
+
+function Library:SetScale(value)
+    self.Scale = math.clamp(value, 0.5, 1.5)
+    for _, window in ipairs(self.Windows) do
+        window:SetScale(self.Scale)
+    end
+    settingsChanged()
+end
+
+function Library:SetTransparency(value)
+    self.Transparency = math.clamp(value, 0, 0.6)
+    for _, window in ipairs(self.Windows) do
+        window:SetTransparency(self.Transparency)
+    end
+    settingsChanged()
 end
 
 function Library:AddTheme(name, values)
@@ -577,7 +650,14 @@ function Library:AddTheme(name, values)
     for k, v in pairs(values) do
         merged[k] = v
     end
+    if values.Accent and not values.Accent2 then
+        merged.Accent2 = values.Accent
+    end
     self.Themes[name] = merged
+    if name == self.ThemeName then
+        repaint()
+        settingsChanged()
+    end
 end
 
 function Library:GetThemes()
@@ -587,6 +667,489 @@ function Library:GetThemes()
     end
     table.sort(names)
     return names
+end
+
+-- Edit one colour of the active theme. The edit lives in a theme called "Custom".
+function Library:SetThemeColor(key, color)
+    if self.ThemeName ~= "Custom" then
+        local copy = {}
+        for k, v in pairs(theme()) do
+            copy[k] = v
+        end
+        self.Themes.Custom = copy
+        self.ThemeName = "Custom"
+        self.AccentOverride = nil
+    end
+    if key == "Accent" then
+        self.AccentOverride = nil
+    end
+    self.Themes.Custom[key] = color
+    repaint()
+    settingsChanged()
+end
+
+---------------------------------------------------------------------------
+-- JSON: themes, configs, auto-load, auto-save
+---------------------------------------------------------------------------
+local THEME_KEYS = { "Background", "Sidebar", "Element", "Hover", "Stroke", "Text", "SubText", "Accent", "Accent2" }
+Library.ThemeKeys = THEME_KEYS
+
+local function toHex(color)
+    return "#" .. color:ToHex():upper()
+end
+
+local function parseHex(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local clean = text:gsub("^#", "")
+    if #clean == 6 and not clean:find("%X") then
+        return Color3.fromHex(clean)
+    end
+    return nil
+end
+
+local function themeToTable(colors)
+    local out = {}
+    for _, key in ipairs(THEME_KEYS) do
+        if colors[key] then
+            out[key] = toHex(colors[key])
+        end
+    end
+    return out
+end
+
+local function themeFromTable(data)
+    local out = {}
+    if type(data) == "table" then
+        for _, key in ipairs(THEME_KEYS) do
+            local color = parseHex(data[key])
+            if color then
+                out[key] = color
+            end
+        end
+    end
+    return out
+end
+
+local function cleanName(name)
+    name = tostring(name or ""):gsub("[^%w%-_ ]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    return name
+end
+
+local function ensurePath(sub)
+    if type(makefolder) ~= "function" or type(isfolder) ~= "function" then
+        return
+    end
+    if not isfolder(Library.Folder) then
+        makefolder(Library.Folder)
+    end
+    local path = Library.Folder .. "/" .. sub
+    if not isfolder(path) then
+        makefolder(path)
+    end
+end
+
+local function listJson(sub)
+    local names = {}
+    if type(listfiles) ~= "function" then
+        return names
+    end
+    local ok, files = pcall(listfiles, Library.Folder .. "/" .. sub)
+    if not ok or type(files) ~= "table" then
+        return names
+    end
+    for _, path in ipairs(files) do
+        local name = tostring(path):match("([^/\\]+)%.json$")
+        if name then
+            table.insert(names, name)
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+function Library:GetSettings()
+    return {
+        theme = self.ThemeName,
+        accent = self.AccentOverride and toHex(self.AccentOverride) or nil,
+        radius = self.Radius,
+        font = self.FontName,
+        animation = self.Animation,
+        shading = self.Shading,
+        shadow = self.Shadow,
+        scale = self.Scale,
+        transparency = self.Transparency,
+    }
+end
+
+function Library:ApplySettings(data)
+    if type(data) ~= "table" then
+        return
+    end
+    if type(data.theme) == "string" and self.Themes[data.theme] then
+        self:SetTheme(data.theme)
+    end
+    self:SetAccent(parseHex(data.accent))
+    if type(data.radius) == "number" then
+        self:SetRadius(data.radius)
+    end
+    if type(data.font) == "string" then
+        self:SetFont(data.font)
+    end
+    if type(data.animation) == "number" then
+        self:SetAnimationSpeed(data.animation)
+    end
+    if type(data.shading) == "number" then
+        self:SetShading(data.shading)
+    end
+    if type(data.shadow) == "boolean" then
+        self:SetShadow(data.shadow)
+    end
+    if type(data.scale) == "number" then
+        self:SetScale(data.scale)
+    end
+    if type(data.transparency) == "number" then
+        self:SetTransparency(data.transparency)
+    end
+end
+
+-- Elements that hold no user value are never saved.
+local NOT_SAVED = { Button = true, Paragraph = true, Label = true, Stat = true, ProgressBar = true, Code = true }
+
+local function collectFlags()
+    local data = {}
+    for flag, element in pairs(Library.Flags) do
+        if not NOT_SAVED[element.Type] and type(element.Get) == "function" then
+            local ok, value = pcall(element.Get, element)
+            if ok then
+                if element.Type == "Colorpicker" then
+                    data[flag] = { hex = value:ToHex(), alpha = element.Transparency }
+                elseif element.Type == "Keybind" then
+                    data[flag] = value and value.Name or "None"
+                elseif value ~= nil then
+                    data[flag] = value
+                end
+            end
+        end
+    end
+    return data
+end
+
+local function applyFlags(data)
+    for flag, value in pairs(data) do
+        local element = Library.Flags[flag]
+        if element and type(element.Set) == "function" then
+            pcall(function()
+                if element.Type == "Colorpicker" then
+                    local color = type(value) == "table" and parseHex("#" .. tostring(value.hex))
+                    if color then
+                        element:Set(color, value.alpha)
+                    end
+                else
+                    element:Set(value)
+                end
+            end)
+        end
+    end
+end
+
+local function buildConfig()
+    local data = {
+        version = 2,
+        library = Library.Version,
+        flags = collectFlags(),
+        settings = Library:GetSettings(),
+    }
+    if not builtinThemes[Library.ThemeName] then
+        data.themeData = themeToTable(theme())
+    end
+    return data
+end
+
+local function applyConfig(data)
+    if type(data) ~= "table" then
+        error("not a config file", 0)
+    end
+    local flags = data.flags
+    if type(flags) ~= "table" then
+        flags = data -- 1.x files kept the flags at the top level
+    end
+    if type(data.settings) == "table" then
+        local colors = themeFromTable(data.themeData)
+        if type(data.settings.theme) == "string" and next(colors) ~= nil then
+            Library:AddTheme(data.settings.theme, colors)
+        end
+        Library:ApplySettings(data.settings)
+    end
+    applyFlags(flags)
+end
+
+local function configPath(name)
+    return Library.Folder .. "/configs/" .. name .. ".json"
+end
+
+-- Config as a JSON string. Works everywhere, with or without a file API.
+function Library:ExportConfig()
+    return HttpService:JSONEncode(buildConfig())
+end
+
+function Library:ImportConfig(text)
+    return pcall(function()
+        applyConfig(HttpService:JSONDecode(text))
+    end)
+end
+
+function Library:SaveConfig(name)
+    name = cleanName(name)
+    if name == "" then
+        return false, "enter a config name"
+    end
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    return pcall(function()
+        ensurePath("configs")
+        writefile(configPath(name), HttpService:JSONEncode(buildConfig()))
+    end)
+end
+
+function Library:LoadConfig(name)
+    name = cleanName(name)
+    if name == "" then
+        return false, "enter a config name"
+    end
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    return pcall(function()
+        local path = configPath(name)
+        if not isfile(path) then
+            local legacy = Library.Folder .. "/" .. name .. ".json" -- where 1.x saved
+            if not isfile(legacy) then
+                error("config '" .. name .. "' not found", 0)
+            end
+            path = legacy
+        end
+        applyConfig(HttpService:JSONDecode(readfile(path)))
+    end)
+end
+
+function Library:GetConfigs()
+    return listJson("configs")
+end
+
+function Library:DeleteConfig(name)
+    name = cleanName(name)
+    if type(delfile) ~= "function" then
+        return false, "delete is not supported here"
+    end
+    return pcall(function()
+        local path = configPath(name)
+        if not isfile(path) then
+            error("config '" .. name .. "' not found", 0)
+        end
+        delfile(path)
+    end)
+end
+
+local function autoloadPath()
+    return Library.Folder .. "/autoload.json"
+end
+
+-- Remember which config to load on start. Pass nil to turn it off.
+function Library:SetAutoLoad(name)
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    return pcall(function()
+        ensurePath("configs")
+        if name then
+            writefile(autoloadPath(), HttpService:JSONEncode({ config = cleanName(name) }))
+        elseif type(delfile) == "function" and isfile(autoloadPath()) then
+            delfile(autoloadPath())
+        end
+    end)
+end
+
+function Library:GetAutoLoad()
+    if not hasFiles() or not isfile(autoloadPath()) then
+        return nil
+    end
+    local ok, data = pcall(function()
+        return HttpService:JSONDecode(readfile(autoloadPath()))
+    end)
+    if ok and type(data) == "table" and type(data.config) == "string" then
+        return data.config
+    end
+    return nil
+end
+
+-- Call once, after your UI is built.
+function Library:AutoLoad()
+    local name = self:GetAutoLoad()
+    if not name then
+        return false, "no auto-load config set"
+    end
+    return self:LoadConfig(name)
+end
+
+-- Save the config whenever something changed. Pass nil to stop.
+local autoSaveToken = 0
+function Library:SetAutoSave(name, interval)
+    autoSaveToken = autoSaveToken + 1
+    self.AutoSaveName = name
+    if not name then
+        return true
+    end
+    name = cleanName(name)
+    if name == "" then
+        return false, "enter a config name"
+    end
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    local token, last = autoSaveToken, nil
+    interval = interval or 3
+    local started, initial = pcall(function()
+        return HttpService:JSONEncode(buildConfig())
+    end)
+    last = started and initial or nil
+
+    local function tick()
+        if token ~= autoSaveToken then
+            return
+        end
+        local ok, encoded = pcall(function()
+            return HttpService:JSONEncode(buildConfig())
+        end)
+        if ok and encoded ~= last then
+            last = encoded
+            pcall(function()
+                ensurePath("configs")
+                writefile(configPath(name), encoded)
+            end)
+        end
+        task.delay(interval, tick)
+    end
+    task.delay(interval, tick)
+    return true
+end
+
+-- Themes ------------------------------------------------------------------
+local function themePath(name)
+    return Library.Folder .. "/themes/" .. name .. ".json"
+end
+
+function Library:ExportTheme(name)
+    local colors = name and self.Themes[name] or (not name and theme()) or nil
+    if not colors then
+        return nil
+    end
+    return HttpService:JSONEncode({ name = name or self.ThemeName, colors = themeToTable(colors) })
+end
+
+function Library:ImportTheme(text, nameOverride)
+    return pcall(function()
+        local data = HttpService:JSONDecode(text)
+        if type(data) ~= "table" then
+            error("not a theme", 0)
+        end
+        local colors = themeFromTable(data.colors or data)
+        if next(colors) == nil then
+            error("no colors found", 0)
+        end
+        local name = cleanName(nameOverride or data.name)
+        if name == "" then
+            name = "Imported"
+        end
+        if builtinThemes[name] then
+            name = name .. " 2"
+        end
+        self.AccentOverride = nil
+        self:AddTheme(name, colors)
+        self:SetTheme(name)
+        return name
+    end)
+end
+
+function Library:SaveTheme(name)
+    name = cleanName(name)
+    if name == "" then
+        return false, "enter a theme name"
+    end
+    if builtinThemes[name] then
+        return false, "that name belongs to a built-in theme"
+    end
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    local colors = themeToTable(theme())
+    local ok, err = pcall(function()
+        ensurePath("themes")
+        writefile(themePath(name), HttpService:JSONEncode({ name = name, colors = colors }))
+    end)
+    if ok then
+        self.AccentOverride = nil
+        self:AddTheme(name, themeFromTable(colors))
+        self:SetTheme(name)
+    end
+    return ok, err
+end
+
+function Library:GetSavedThemes()
+    return listJson("themes")
+end
+
+function Library:LoadTheme(name)
+    name = cleanName(name)
+    if not hasFiles() then
+        return false, "file API unavailable"
+    end
+    local ok, text = pcall(function()
+        if not isfile(themePath(name)) then
+            error("theme '" .. name .. "' not found", 0)
+        end
+        return readfile(themePath(name))
+    end)
+    if not ok then
+        return false, text
+    end
+    return self:ImportTheme(text, name)
+end
+
+function Library:DeleteTheme(name)
+    name = cleanName(name)
+    if type(delfile) ~= "function" then
+        return false, "delete is not supported here"
+    end
+    return pcall(function()
+        if not isfile(themePath(name)) then
+            error("theme '" .. name .. "' not found", 0)
+        end
+        delfile(themePath(name))
+    end)
+end
+
+-- Load every saved theme file so they appear in the theme list. Returns how many.
+function Library:LoadSavedThemes()
+    local count = 0
+    for _, name in ipairs(self:GetSavedThemes()) do
+        local ok, text = pcall(function()
+            return readfile(themePath(name))
+        end)
+        if ok then
+            local parsed, data = pcall(function()
+                return HttpService:JSONDecode(text)
+            end)
+            local colors = parsed and type(data) == "table" and themeFromTable(data.colors or data)
+            if colors and next(colors) ~= nil and not builtinThemes[name] then
+                self:AddTheme(name, colors)
+                count = count + 1
+            end
+        end
+    end
+    return count
 end
 
 ---------------------------------------------------------------------------
@@ -610,13 +1173,21 @@ local function baseElement(container, config, kind, rightWidth)
     rightWidth = rightWidth or 0
     local element = { Type = kind, Locked = false }
 
+    local cardStroke = stroke("Stroke", 0.4)
     local card = create("TextButton", {
         Parent = container.Frame,
         LayoutOrder = nextOrder(container),
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         Theme = { BackgroundColor3 = "Element" },
-    }, { corner(10), stroke("Stroke", 0.4), padding(12, 10), list(10) })
+    }, { corner(10), cardStroke, padding(12, 10), list(10) })
+    element.Shade = shadeGradient(card, 0.14)
+    card.MouseEnter:Connect(function()
+        tween(cardStroke, { Color = theme().Accent, Transparency = 0.5 }, 0.18)
+    end)
+    card.MouseLeave:Connect(function()
+        tween(cardStroke, { Color = theme().Stroke, Transparency = 0.4 }, 0.25)
+    end)
 
     local header = create("Frame", {
         Parent = card,
@@ -712,10 +1283,15 @@ function Elements:Section(config)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 24),
     })
-    local offset = 0
+    local offset = 8
+    local pillMark = create("Frame", {
+        Parent = head, Position = UDim2.fromOffset(0, 5), Size = UDim2.fromOffset(3, 14),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+    }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    accentGradient(pillMark, 90)
     if config.Icon then
-        offset = 24
-        icon(config.Icon, 16, "Accent", { Parent = head, Position = UDim2.fromOffset(2, 4) })
+        offset = 32
+        icon(config.Icon, 16, "Accent", { Parent = head, Position = UDim2.fromOffset(10, 4) })
     end
     local title = textLabel(config.Title or "Section", {
         Parent = head, Weight = "Bold", TextSize = 14,
@@ -757,11 +1333,19 @@ function Elements:Divider(config)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, config.Title and 18 or 9),
     })
-    create("Frame", {
+    local line = create("Frame", {
         Parent = frame,
         Position = UDim2.new(0, 0, 0.5, 0),
         Size = UDim2.new(1, 0, 0, 1),
         Theme = { BackgroundColor3 = "Stroke" },
+    })
+    create("UIGradient", {
+        Parent = line,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.9),
+            NumberSequenceKeypoint.new(0.5, 0),
+            NumberSequenceKeypoint.new(1, 0.9),
+        }),
     })
     if config.Title then
         create("TextLabel", {
@@ -808,7 +1392,10 @@ function Elements:Button(config)
             themed[element.Card].BackgroundColor3 = nil
             element.Card.BackgroundColor3 = fill
         else
-            paint(element.Card, { BackgroundColor3 = "Accent" })
+            themed[element.Card].BackgroundColor3 = nil
+            element.Card.BackgroundColor3 = Color3.new(1, 1, 1)
+            element.Shade:Destroy()
+            accentGradient(element.Card, 15)
         end
         for _, child in ipairs({ element.TitleLabel, element.DescLabel }) do
             themed[child].TextColor3 = nil
@@ -861,22 +1448,25 @@ function Elements:Toggle(config)
     config = config or {}
     local element = baseElement(self, config, "Toggle", 52)
     local track = rightBox(element, 40, 22)
-    corner(11).Parent = track
+    paint(track, { BackgroundColor3 = "Stroke" })
+    local pill = UDim.new(1, 0)
+    create("UICorner", { CornerRadius = pill, Parent = track })
+    local fillOn = create("Frame", {
+        Parent = track, Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1,
+    }, { create("UICorner", { CornerRadius = pill }) })
+    accentGradient(fillOn, 0)
     local knob = create("Frame", {
-        Parent = track,
-        Size = UDim2.fromOffset(16, 16),
+        Parent = track, ZIndex = 2,
+        Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 3),
         BackgroundColor3 = Color3.new(1, 1, 1),
-    }, { corner(8) })
+    }, { create("UICorner", { CornerRadius = pill }) })
     local value = config.Value == true
 
     local function render()
-        tween(track, { BackgroundColor3 = value and theme().Accent or theme().Stroke })
-        tween(knob, { Position = UDim2.fromOffset(value and 21 or 3, 3) })
+        tween(fillOn, { BackgroundTransparency = value and 0 or 1 }, 0.2)
+        tween(knob, { Position = UDim2.fromOffset(value and 21 or 3, 3) }, 0.28, Enum.EasingStyle.Back)
     end
-    themeListeners[track] = render
-    track.Destroying:Connect(function()
-        themeListeners[track] = nil
-    end)
 
     function element:Set(newValue, silent)
         value = newValue == true
@@ -923,14 +1513,15 @@ function Elements:Slider(config)
         Size = UDim2.new(1, -14, 0, 6),
         Theme = { BackgroundColor3 = "Stroke" },
     }, { corner(3) })
-    local fill = create("Frame", { Parent = bar, Theme = { BackgroundColor3 = "Accent" } }, { corner(3) })
+    local fill = create("Frame", { Parent = bar, BackgroundColor3 = Color3.new(1, 1, 1) }, { corner(3) })
+    accentGradient(fill, 0)
     create("Frame", {
         Parent = fill,
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(1, 0.5),
         Size = UDim2.fromOffset(14, 14),
         BackgroundColor3 = Color3.new(1, 1, 1),
-    }, { corner(7) })
+    }, { corner(7), stroke("Accent", 0.2) })
 
     local function snap(number)
         number = math.clamp(number, min, max)
@@ -1460,7 +2051,8 @@ function Elements:ProgressBar(config)
         Size = UDim2.new(1, 0, 0, 6),
         Theme = { BackgroundColor3 = "Stroke" },
     }, { corner(3) })
-    local fill = create("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), Theme = { BackgroundColor3 = "Accent" } }, { corner(3) })
+    local fill = create("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, { corner(3) })
+    accentGradient(fill, 0)
     local value = 0
 
     function element:Set(newValue)
@@ -1711,6 +2303,266 @@ function Elements:Image(config)
     return image
 end
 
+local function copyOrFill(text, box, label)
+    if copyText(text) then
+        Library:Notify({ Title = label .. " copied", Type = "Success", Duration = 2 })
+    else
+        box:Set(text, true)
+        Library:Notify({ Title = "Clipboard unavailable", Content = "The JSON was put in the box below. Copy it from there.", Type = "Warning", Duration = 4 })
+    end
+end
+
+local function report(ok, successTitle, err)
+    Library:Notify({
+        Title = ok and successTitle or "Failed",
+        Content = (not ok) and tostring(err) or nil,
+        Type = ok and "Success" or "Error",
+        Duration = 3,
+    })
+end
+
+-- Theme picker, accent, shading, shadow, per-colour editor and JSON theme files.
+function Elements:ThemeManager(config)
+    config = config or {}
+    local section = self:Section({ Title = config.Title or "Appearance", Icon = config.Icon or "palette", Opened = config.Opened })
+    local syncing = false
+    local function user(callback)
+        return function(value)
+            syncing = true
+            callback(value)
+            syncing = false
+        end
+    end
+
+    local themeDropdown = section:Dropdown({
+        Title = "Theme", Desc = "Pick a preset", Search = true,
+        Values = Library:GetThemes(), Value = Library.ThemeName,
+        Callback = user(function(name)
+            if type(name) == "string" and name ~= Library.ThemeName then
+                Library:SetTheme(name)
+            end
+        end),
+    })
+    local accent = section:Colorpicker({
+        Title = "Accent color", Desc = "Overrides the accent of any theme",
+        Default = theme().Accent,
+        Callback = user(function(color)
+            Library:SetAccent(color)
+        end),
+    })
+    local shading = section:Slider({
+        Title = "Shading", Desc = "Gradient strength. 0% is flat.", Suffix = "%", Step = 5,
+        Value = { Min = 0, Max = 200, Default = math.floor(Library.Shading * 100 + 0.5) },
+        Callback = user(function(percent)
+            Library:SetShading(percent / 100)
+        end),
+    })
+    local shadow = section:Toggle({
+        Title = "Window shadow", Value = Library.Shadow,
+        Callback = user(function(on)
+            Library:SetShadow(on)
+        end),
+    })
+
+    local editor = section:Section({ Title = "Edit theme colors", Icon = "pipette", Opened = false })
+    local pickers = {}
+    for _, key in ipairs(Library.ThemeKeys) do
+        pickers[key] = editor:Colorpicker({
+            Title = key, Default = theme()[key],
+            Callback = user(function(color)
+                Library:SetThemeColor(key, color)
+            end),
+        })
+    end
+
+    local files = section:Section({ Title = "Theme files (.json)", Icon = "file-json", Opened = false })
+    local nameBox = files:Input({ Title = "Theme name", Placeholder = "My theme" })
+    local saved = files:Dropdown({
+        Title = "Saved themes", Placeholder = "None saved", Values = Library:GetSavedThemes(),
+        Callback = function(name)
+            if type(name) == "string" then
+                nameBox:Set(name, true)
+            end
+        end,
+    })
+    local importBox = files:Input({ Title = "Theme JSON", Desc = "Paste a theme here, then press Import", Placeholder = "{...}" })
+    local function chosen()
+        local typed = cleanName(nameBox:Get())
+        if typed ~= "" then
+            return typed
+        end
+        local picked = saved:Get()
+        return type(picked) == "string" and picked or ""
+    end
+    local function refreshSaved()
+        saved:Refresh(Library:GetSavedThemes())
+    end
+    files:ButtonGroup({ Buttons = {
+        { Title = "Save", Primary = true, Callback = function()
+            local name = chosen()
+            local ok, err = Library:SaveTheme(name)
+            report(ok, "Saved theme " .. name, err)
+            if ok then
+                refreshSaved()
+                saved:Set(name, true)
+            end
+        end },
+        { Title = "Load", Callback = function()
+            local name = chosen()
+            local ok, err = Library:LoadTheme(name)
+            report(ok, "Loaded theme " .. name, err)
+        end },
+        { Title = "Delete", Callback = function()
+            local name = chosen()
+            local ok, err = Library:DeleteTheme(name)
+            report(ok, "Deleted theme " .. name, err)
+            if ok then
+                refreshSaved()
+            end
+        end },
+    } })
+    files:ButtonGroup({ Buttons = {
+        { Title = "Copy JSON", Callback = function()
+            copyOrFill(Library:ExportTheme(), importBox, "Theme JSON")
+        end },
+        { Title = "Import", Callback = function()
+            local ok, result = Library:ImportTheme(importBox:Get())
+            report(ok, "Imported " .. tostring(result), result)
+        end },
+    } })
+
+    local known = #Library:GetThemes()
+    Library:OnSettingsChanged(function()
+        local names = Library:GetThemes()
+        if #names ~= known then
+            known = #names
+            themeDropdown:Refresh(names)
+        end
+        themeDropdown:Set(Library.ThemeName, true)
+        if syncing then
+            return
+        end
+        accent:Set(theme().Accent, nil, true)
+        for key, picker in pairs(pickers) do
+            picker:Set(theme()[key], nil, true)
+        end
+        shading:Set(Library.Shading * 100, true)
+        shadow:Set(Library.Shadow, true)
+    end)
+    return section
+end
+
+-- Save, load, delete configs as .json, plus auto-load, auto-save and copy/paste export.
+function Elements:ConfigManager(config)
+    config = config or {}
+    local section = self:Section({ Title = config.Title or "Configs", Icon = config.Icon or "save", Opened = config.Opened })
+    if not hasFiles() then
+        section:Paragraph({
+            Title = "No file access here",
+            Desc = "Saving to files needs an environment with a file API. Copy and import still work.",
+            Icon = "info",
+        })
+    end
+
+    local nameBox = section:Input({ Title = "Config name", Placeholder = "default", Value = config.Default or "" })
+    local saved = section:Dropdown({
+        Title = "Saved configs", Placeholder = "None saved", Search = true, Values = Library:GetConfigs(),
+        Callback = function(name)
+            if type(name) == "string" then
+                nameBox:Set(name, true)
+            end
+        end,
+    })
+    local function chosen()
+        local typed = cleanName(nameBox:Get())
+        if typed ~= "" then
+            return typed
+        end
+        local picked = saved:Get()
+        return type(picked) == "string" and picked or ""
+    end
+    local function refresh()
+        saved:Refresh(Library:GetConfigs())
+    end
+
+    section:ButtonGroup({ Buttons = {
+        { Title = "Save", Primary = true, Callback = function()
+            local name = chosen()
+            local ok, err = Library:SaveConfig(name)
+            report(ok, "Saved " .. name, err)
+            if ok then
+                refresh()
+                saved:Set(name, true)
+            end
+        end },
+        { Title = "Load", Callback = function()
+            local name = chosen()
+            local ok, err = Library:LoadConfig(name)
+            report(ok, "Loaded " .. name, err)
+        end },
+        { Title = "Delete", Callback = function()
+            local name = chosen()
+            local ok, err = Library:DeleteConfig(name)
+            report(ok, "Deleted " .. name, err)
+            if ok then
+                refresh()
+            end
+        end },
+    } })
+
+    local autoLoad
+    autoLoad = section:Toggle({
+        Title = "Load this config on start", Desc = "Run AuroraUI:AutoLoad() at the end of your script",
+        Value = Library:GetAutoLoad() ~= nil,
+        Callback = function(on)
+            local ok, err
+            if on then
+                local name = chosen()
+                if name == "" then
+                    ok, err = false, "enter a config name"
+                else
+                    ok, err = Library:SetAutoLoad(name)
+                end
+            else
+                ok, err = Library:SetAutoLoad(nil)
+            end
+            if not ok then
+                report(false, "", err)
+                autoLoad:Set(not on, true)
+            end
+        end,
+    })
+    local autoSave
+    autoSave = section:Toggle({
+        Title = "Auto save", Desc = "Saves the named config whenever something changes",
+        Value = Library.AutoSaveName ~= nil,
+        Callback = function(on)
+            local ok, err = true, nil
+            if on then
+                ok, err = Library:SetAutoSave(chosen())
+            else
+                Library:SetAutoSave(nil)
+            end
+            if not ok then
+                report(false, "", err)
+                autoSave:Set(false, true)
+            end
+        end,
+    })
+
+    local jsonBox = section:Input({ Title = "Config JSON", Desc = "Paste a config here, then press Import", Placeholder = "{...}" })
+    section:ButtonGroup({ Buttons = {
+        { Title = "Copy JSON", Callback = function()
+            copyOrFill(Library:ExportConfig(), jsonBox, "Config JSON")
+        end },
+        { Title = "Import", Callback = function()
+            local ok, err = Library:ImportConfig(jsonBox:Get())
+            report(ok, "Config imported", err)
+        end },
+    } })
+    return section
+end
+
 ---------------------------------------------------------------------------
 -- Key system
 ---------------------------------------------------------------------------
@@ -1895,6 +2747,26 @@ function Library:CreateWindow(config)
     local gui = newScreen("AuroraUI", 100)
     window.Gui = gui
 
+    -- soft drop shadow: layered translucent frames, kept in sync with the window
+    window.ShadowEnabled = config.Shadow ~= false and Library.Shadow == true
+    local shadow = create("Frame", {
+        Parent = gui, BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(width, height),
+        Visible = window.ShadowEnabled,
+    })
+    local shadowScale = create("UIScale", { Parent = shadow })
+    for layer = 1, 7 do
+        create("Frame", {
+            Parent = shadow, AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 6),
+            Size = UDim2.new(1, layer * 7, 1, layer * 7),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.93,
+        }, { create("UICorner", { CornerRadius = UDim.new(0, 14 + layer * 3) }) })
+    end
+
     local main = create("Frame", {
         Parent = gui,
         Active = true,
@@ -1914,6 +2786,19 @@ function Library:CreateWindow(config)
     end
     local autoFit, userScale = fit, 1
     local scale = create("UIScale", { Parent = main, Scale = fit * 0.9 })
+    shadeGradient(main, 0.1)
+
+    local function syncShadow()
+        shadow.Position = main.Position
+        shadow.Size = main.Size
+        shadowScale.Scale = scale.Scale
+        shadow.Visible = window.ShadowEnabled and main.Visible
+    end
+    main:GetPropertyChangedSignal("Position"):Connect(syncShadow)
+    main:GetPropertyChangedSignal("Size"):Connect(syncShadow)
+    main:GetPropertyChangedSignal("Visible"):Connect(syncShadow)
+    scale:GetPropertyChangedSignal("Scale"):Connect(syncShadow)
+    syncShadow()
 
     -- top bar
     local top = create("Frame", {
@@ -1974,6 +2859,7 @@ function Library:CreateWindow(config)
         Size = UDim2.new(0, sidebarWidth, 1, -49),
         Theme = { BackgroundColor3 = "Sidebar" },
     }, { corner(14) })
+    shadeGradient(panelSide, 0.12)
     local sidebar = create("ScrollingFrame", {
         Parent = panelSide,
         BackgroundTransparency = 1,
@@ -2025,18 +2911,16 @@ function Library:CreateWindow(config)
     })
 
     if config.AccentLine ~= false then
-        create("Frame", {
+        local line = create("Frame", {
             Parent = main, ZIndex = 5,
             Size = UDim2.new(1, -28, 0, 2), Position = UDim2.fromOffset(14, 0),
-            Theme = { BackgroundColor3 = "Accent" },
-        }, {
-            create("UIGradient", {
-                Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(0.5, 0),
-                    NumberSequenceKeypoint.new(1, 1),
-                }),
-            }),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+        })
+        local glow = accentGradient(line, 0)
+        glow.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.5, 0),
+            NumberSequenceKeypoint.new(1, 1),
         })
     end
 
@@ -2069,14 +2953,20 @@ function Library:CreateWindow(config)
     end
     function window:SetScale(value)
         userScale = math.clamp(value, 0.5, 1.5)
+        Library.Scale = userScale
         fit = autoFit * userScale
         tween(scale, { Scale = fit })
     end
     -- 0 = solid, up to 0.6 = see-through
     function window:SetTransparency(value)
         value = math.clamp(value, 0, 0.6)
+        Library.Transparency = value
         main.BackgroundTransparency = value
         panelSide.BackgroundTransparency = value
+    end
+    function window:SetShadow(enabled)
+        self.ShadowEnabled = enabled == true
+        syncShadow()
     end
     function window:SetSize(newSize)
         tween(main, { Size = newSize })
@@ -2101,7 +2991,14 @@ function Library:CreateWindow(config)
         for _, connection in ipairs(self.Connections) do
             connection:Disconnect()
         end
+        for index, other in ipairs(Library.Windows) do
+            if other == self then
+                table.remove(Library.Windows, index)
+                break
+            end
+        end
         gui:Destroy()
+        shadow:Destroy()
         safeCall(config.OnClose)
     end
 
@@ -2123,329 +3020,4 @@ function Library:CreateWindow(config)
         local light = color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.6
         local foreground = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
         if options.Icon then
-            local image = icon(options.Icon, 12, "Text", { Parent = tag, LayoutOrder = 1 })
-            themed[image] = nil
-            image.ImageColor3 = foreground
-        end
-        local label = create("TextLabel", {
-            Parent = tag, LayoutOrder = 2, BackgroundTransparency = 1,
-            AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
-            Text = options.Title or "Tag", TextSize = 11, TextColor3 = foreground,
-        })
-        return {
-            SetTitle = function(_, text)
-                label.Text = text
-            end,
-            SetColor = function(_, newColor)
-                tag.BackgroundColor3 = newColor
-            end,
-            Destroy = function()
-                tag:Destroy()
-            end,
-        }
-    end
-
-    -- Tabs / channels / sidebar ----------------------------------------
-    local sideState = { Order = 0 }
-
-    function window:SelectTab(tab)
-        if self.ActiveTab == tab then
-            return
-        end
-        for _, other in ipairs(self.Tabs) do
-            local active = other == tab
-            other.Page.Visible = active
-            other.Active = active
-            other.Render()
-        end
-        self.ActiveTab = tab
-        tab.Page.Position = UDim2.fromOffset(0, 14)
-        tween(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.3)
-    end
-
-    local function buildTab(options, parent, order, defaultIcon)
-        options = options or {}
-        local tab
-        local button = create("TextButton", {
-            Parent = parent, LayoutOrder = order,
-            Size = UDim2.new(1, 0, 0, 32),
-            Theme = { BackgroundColor3 = "Hover" },
-            BackgroundTransparency = 1,
-        }, { corner(8) })
-        local image = icon(options.Icon or defaultIcon, 16, "SubText", { Parent = button, Position = UDim2.fromOffset(9, 8) })
-        local label = textLabel(options.Title or "Tab", {
-            Parent = button, AutomaticSize = Enum.AutomaticSize.None,
-            Position = UDim2.fromOffset(33, 0), Size = UDim2.new(1, -38, 1, 0),
-            TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
-        })
-        local page = create("ScrollingFrame", {
-            Parent = content, Visible = false,
-            BackgroundTransparency = 1,
-            Size = UDim2.fromScale(1, 1),
-            ScrollBarThickness = 3,
-            CanvasSize = UDim2.new(),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollingDirection = Enum.ScrollingDirection.Y,
-            Theme = { ScrollBarImageColor3 = "Stroke" },
-        }, { padding(12), list(8) })
-
-        tab = newContainer(page, window)
-        tab.Page = page
-        tab.Active = false
-        tab.SideButton = button
-        tab.Title = options.Title or "Tab"
-
-        local badge
-        function tab:SetBadge(text)
-            if not badge then
-                badge = create("TextLabel", {
-                    Parent = button,
-                    AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0),
-                    AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(16, 16),
-                    TextSize = 10, TextColor3 = Color3.new(1, 1, 1),
-                    Theme = { BackgroundColor3 = "Accent" },
-                }, { corner(8), padding(4, 0) })
-            end
-            badge.Visible = text ~= nil and text ~= ""
-            badge.Text = tostring(text or "")
-        end
-        tab.Render = function()
-            tween(button, { BackgroundTransparency = tab.Active and 0 or 1 })
-            paint(label, { TextColor3 = tab.Active and "Text" or "SubText" })
-            paint(image, { ImageColor3 = tab.Active and "Accent" or "SubText" })
-        end
-        function tab:Select()
-            window:SelectTab(self)
-        end
-        button.Activated:Connect(function()
-            tab:Select()
-        end)
-        table.insert(window.Tabs, tab)
-        tab.Render()
-        if not window.ActiveTab then
-            window:SelectTab(tab)
-        end
-        if options.Badge then
-            tab:SetBadge(options.Badge)
-        end
-        return tab
-    end
-
-    if searchBox then
-        searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-            local query = searchBox.Text:lower()
-            for _, tab in ipairs(window.Tabs) do
-                tab.SideButton.Visible = tab.Title:lower():find(query, 1, true) ~= nil
-            end
-        end)
-    end
-
-    function window:Tab(options)
-        return buildTab(options, sidebar, nextOrder(sideState), "layout-grid")
-    end
-
-    -- A channel is a collapsible sidebar group that holds its own tabs.
-    function window:Channel(options)
-        options = options or {}
-        local holder = create("Frame", {
-            Parent = sidebar, LayoutOrder = nextOrder(sideState),
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-        }, { list(3) })
-        local head = create("TextButton", {
-            Parent = holder, LayoutOrder = 1,
-            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24),
-        })
-        local arrow = icon("chevron-down", 12, "SubText", { Parent = head, Position = UDim2.fromOffset(2, 6) })
-        textLabel((options.Title or "Channel"):upper(), {
-            Parent = head, AutomaticSize = Enum.AutomaticSize.None,
-            Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0),
-            Weight = "Bold", TextSize = 11, Theme = { TextColor3 = "SubText" },
-        })
-        local body = create("Frame", {
-            Parent = holder, LayoutOrder = 2, BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-        }, { list(3) })
-
-        local channel = { Order = 0, Opened = options.Opened ~= false }
-        function channel:Tab(tabOptions)
-            return buildTab(tabOptions, body, nextOrder(self), "hash")
-        end
-        function channel:SetOpened(value)
-            self.Opened = value
-            body.Visible = value
-            tween(arrow, { Rotation = value and 0 or -90 })
-        end
-        head.Activated:Connect(function()
-            channel:SetOpened(not channel.Opened)
-        end)
-        channel:SetOpened(channel.Opened)
-        return channel
-    end
-
-    function window:Divider()
-        return create("Frame", {
-            Parent = sidebar, LayoutOrder = nextOrder(sideState),
-            Size = UDim2.new(1, 0, 0, 1),
-            Theme = { BackgroundColor3 = "Stroke" },
-        })
-    end
-
-    function window:Section(options)
-        return textLabel((options and options.Title) or "Section", {
-            Parent = sidebar, LayoutOrder = nextOrder(sideState),
-            Weight = "Bold", TextSize = 11,
-            Theme = { TextColor3 = "SubText" },
-        })
-    end
-
-    -- Dialog -----------------------------------------------------------
-    function window:Dialog(options)
-        options = options or {}
-        local shade = create("TextButton", {
-            Parent = main, ZIndex = 20,
-            Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 1,
-        }, { corner(14) })
-        tween(shade, { BackgroundTransparency = 0.45 })
-        local card = create("Frame", {
-            Parent = shade, Active = true,
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(300, 0), AutomaticSize = Enum.AutomaticSize.Y,
-            Theme = { BackgroundColor3 = "Background" },
-        }, { corner(12), stroke(), padding(16), list(10) })
-        local pop = create("UIScale", { Parent = card, Scale = 0.85 })
-        tween(pop, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
-        textLabel(options.Title or "Dialog", { Parent = card, LayoutOrder = 1, Weight = "Bold", TextSize = 15 })
-        if options.Content then
-            textLabel(options.Content, { Parent = card, LayoutOrder = 2, TextSize = 12, Theme = { TextColor3 = "SubText" } })
-        end
-        local row = create("Frame", {
-            Parent = card, LayoutOrder = 3, BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 32),
-        }, { list(8, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
-        local buttons = options.Buttons or { { Title = "OK", Primary = true } }
-        for index, data in ipairs(buttons) do
-            local button = create("TextButton", {
-                Parent = row, LayoutOrder = index,
-                Size = UDim2.new(1 / #buttons, -8 * (#buttons - 1) / #buttons, 1, 0),
-                Text = data.Title,
-                Theme = { BackgroundColor3 = data.Primary and "Accent" or "Element", TextColor3 = "Text" },
-            }, { corner(8) })
-            if data.Primary then
-                themed[button].TextColor3 = nil
-                button.TextColor3 = Color3.new(1, 1, 1)
-            end
-            button.Activated:Connect(function()
-                shade:Destroy()
-                safeCall(data.Callback)
-            end)
-        end
-        return { Close = function()
-            shade:Destroy()
-        end }
-    end
-
-    -- Dragging, resizing, buttons --------------------------------------
-    local startPosition
-    onDrag(top, function()
-        startPosition = main.Position
-    end, function(change, start)
-        local delta = change.Position - start.Position
-        main.Position = UDim2.new(
-            startPosition.X.Scale, startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
-    end)
-
-    if config.Transparency then
-        window:SetTransparency(config.Transparency)
-    end
-    if config.Scale then
-        window:SetScale(config.Scale)
-    end
-
-    if config.Resizable ~= false then
-        local grip = create("TextButton", {
-            Parent = main, ZIndex = 10,
-            AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
-            Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1,
-        })
-        icon("move-diagonal-2", 12, "SubText", { Parent = grip, Position = UDim2.fromOffset(4, 4) })
-        local startSize, startPos
-        onDrag(grip, function()
-            startSize, startPos = main.Size, main.Position
-        end, function(change, start)
-            local delta = change.Position - start.Position
-            local newWidth = math.clamp(startSize.X.Offset + delta.X / scale.Scale, 420, 900)
-            local newHeight = math.clamp(startSize.Y.Offset + delta.Y / scale.Scale, 260, 650)
-            main.Size = UDim2.fromOffset(newWidth, newHeight)
-            -- keep the top-left corner fixed (anchor is centred)
-            main.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + (newWidth - startSize.X.Offset) * scale.Scale / 2,
-                startPos.Y.Scale, startPos.Y.Offset + (newHeight - startSize.Y.Offset) * scale.Scale / 2)
-        end)
-    end
-
-    minimize.Activated:Connect(function()
-        window:SetVisible(false)
-    end)
-    closeButton.Activated:Connect(function()
-        window:Dialog({
-            Title = "Close window?",
-            Content = "The interface will be removed.",
-            Buttons = {
-                { Title = "Cancel" },
-                { Title = "Close", Primary = true, Callback = function()
-                    window:Destroy()
-                end },
-            },
-        })
-    end)
-    opener.Activated:Connect(function()
-        window:SetVisible(true)
-    end)
-    table.insert(window.Connections, UserInputService.InputBegan:Connect(function(input, processed)
-        if not processed and window.ToggleKey and input.KeyCode == window.ToggleKey then
-            window:Toggle()
-        end
-    end))
-
-    tween(scale, { Scale = fit }, 0.4, Enum.EasingStyle.Back)
-    table.insert(self.Windows, window)
-    return window
-end
-
--- Small draggable status pill. :SetText() to update it.
-function Library:Watermark(config)
-    config = config or {}
-    local gui = newScreen("AuroraUI_Watermark", 90)
-    local pill = create("TextLabel", {
-        Parent = gui, Active = true,
-        Position = config.Position or UDim2.fromOffset(12, 12),
-        AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28),
-        Text = config.Text or "AuroraUI", TextSize = 12,
-        Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
-    }, { corner(7), stroke("Accent"), padding(12, 0) })
-    local start
-    onDrag(pill, function()
-        start = pill.Position
-    end, function(change, input)
-        local delta = change.Position - input.Position
-        pill.Position = UDim2.new(start.X.Scale, start.X.Offset + delta.X, start.Y.Scale, start.Y.Offset + delta.Y)
-    end)
-    return {
-        SetText = function(_, text)
-            pill.Text = text
-        end,
-        SetVisible = function(_, visible)
-            gui.Enabled = visible
-        end,
-        Destroy = function()
-            gui:Destroy()
-        end,
-    }
-end
-
-return Library
+            local
