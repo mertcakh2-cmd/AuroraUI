@@ -3020,4 +3020,425 @@ function Library:CreateWindow(config)
         local light = color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.6
         local foreground = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
         if options.Icon then
-            local
+            local image = icon(options.Icon, 12, "Text", { Parent = tag, LayoutOrder = 1 })
+            themed[image] = nil
+            image.ImageColor3 = foreground
+        end
+        local label = create("TextLabel", {
+            Parent = tag, LayoutOrder = 2, BackgroundTransparency = 1,
+            AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
+            Text = options.Title or "Tag", TextSize = 11, TextColor3 = foreground,
+        })
+        return {
+            SetTitle = function(_, text)
+                label.Text = text
+            end,
+            SetColor = function(_, newColor)
+                tag.BackgroundColor3 = newColor
+            end,
+            Destroy = function()
+                tag:Destroy()
+            end,
+        }
+    end
+
+    -- Tabs / channels / sidebar ----------------------------------------
+    local sideState = { Order = 0 }
+
+    function window:SelectTab(tab)
+        if self.ActiveTab == tab then
+            return
+        end
+        for _, other in ipairs(self.Tabs) do
+            local active = other == tab
+            other.Page.Visible = active
+            other.Active = active
+            other.Render()
+        end
+        self.ActiveTab = tab
+        tab.Page.Position = UDim2.fromOffset(0, 14)
+        tween(tab.Page, { Position = UDim2.fromOffset(0, 0) }, 0.3)
+    end
+
+    local function buildTab(options, parent, order, defaultIcon)
+        options = options or {}
+        local tab
+        local button = create("TextButton", {
+            Parent = parent, LayoutOrder = order,
+            Size = UDim2.new(1, 0, 0, 32),
+            Theme = { BackgroundColor3 = "Hover" },
+            BackgroundTransparency = 1,
+        }, { corner(8) })
+        local image = icon(options.Icon or defaultIcon, 16, "SubText", { Parent = button, Position = UDim2.fromOffset(9, 8) })
+        local label = textLabel(options.Title or "Tab", {
+            Parent = button, AutomaticSize = Enum.AutomaticSize.None,
+            Position = UDim2.fromOffset(33, 0), Size = UDim2.new(1, -38, 1, 0),
+            TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+        local page = create("ScrollingFrame", {
+            Parent = content, Visible = false,
+            BackgroundTransparency = 1,
+            Size = UDim2.fromScale(1, 1),
+            ScrollBarThickness = 3,
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Theme = { ScrollBarImageColor3 = "Stroke" },
+        }, { padding(12), list(8) })
+
+        tab = newContainer(page, window)
+        tab.Page = page
+        tab.Active = false
+        tab.SideButton = button
+        tab.Title = options.Title or "Tab"
+
+        local badge
+        function tab:SetBadge(text)
+            if not badge then
+                badge = create("TextLabel", {
+                    Parent = button,
+                    AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0),
+                    AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(16, 16),
+                    TextSize = 10, TextColor3 = Color3.new(1, 1, 1),
+                    Theme = { BackgroundColor3 = "Accent" },
+                }, { corner(8), padding(4, 0) })
+            end
+            badge.Visible = text ~= nil and text ~= ""
+            badge.Text = tostring(text or "")
+        end
+        local indicator = create("Frame", {
+            Parent = button, AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 1, 0.5, 0), Size = UDim2.fromOffset(3, 0),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+        }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        accentGradient(indicator, 90)
+        local hovering = false
+        button.MouseEnter:Connect(function()
+            hovering = true
+            if not tab.Active then
+                tween(button, { BackgroundTransparency = 0.6 }, 0.15)
+            end
+        end)
+        button.MouseLeave:Connect(function()
+            hovering = false
+            if not tab.Active then
+                tween(button, { BackgroundTransparency = 1 }, 0.2)
+            end
+        end)
+        tab.Render = function()
+            tween(button, { BackgroundTransparency = tab.Active and 0.1 or (hovering and 0.6 or 1) })
+            tween(indicator, { Size = UDim2.fromOffset(3, tab.Active and 16 or 0) }, 0.25, Enum.EasingStyle.Back)
+            paint(label, { TextColor3 = tab.Active and "Text" or "SubText" })
+            paint(image, { ImageColor3 = tab.Active and "Accent" or "SubText" })
+        end
+        function tab:Select()
+            window:SelectTab(self)
+        end
+        button.Activated:Connect(function()
+            tab:Select()
+        end)
+        table.insert(window.Tabs, tab)
+        tab.Render()
+        if not window.ActiveTab then
+            window:SelectTab(tab)
+        end
+        if options.Badge then
+            tab:SetBadge(options.Badge)
+        end
+        return tab
+    end
+
+    if searchBox then
+        searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+            local query = searchBox.Text:lower()
+            for _, tab in ipairs(window.Tabs) do
+                tab.SideButton.Visible = tab.Title:lower():find(query, 1, true) ~= nil
+            end
+        end)
+    end
+
+    function window:Tab(options)
+        return buildTab(options, sidebar, nextOrder(sideState), "layout-grid")
+    end
+
+    -- A channel is a collapsible sidebar group that holds its own tabs.
+    function window:Channel(options)
+        options = options or {}
+        local holder = create("Frame", {
+            Parent = sidebar, LayoutOrder = nextOrder(sideState),
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        }, { list(3) })
+        local head = create("TextButton", {
+            Parent = holder, LayoutOrder = 1,
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24),
+        })
+        local arrow = icon("chevron-down", 12, "SubText", { Parent = head, Position = UDim2.fromOffset(2, 6) })
+        textLabel((options.Title or "Channel"):upper(), {
+            Parent = head, AutomaticSize = Enum.AutomaticSize.None,
+            Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0),
+            Weight = "Bold", TextSize = 11, Theme = { TextColor3 = "SubText" },
+        })
+        local body = create("Frame", {
+            Parent = holder, LayoutOrder = 2, BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        }, { list(3) })
+
+        local channel = { Order = 0, Opened = options.Opened ~= false }
+        function channel:Tab(tabOptions)
+            return buildTab(tabOptions, body, nextOrder(self), "hash")
+        end
+        function channel:SetOpened(value)
+            self.Opened = value
+            body.Visible = value
+            tween(arrow, { Rotation = value and 0 or -90 })
+        end
+        head.Activated:Connect(function()
+            channel:SetOpened(not channel.Opened)
+        end)
+        channel:SetOpened(channel.Opened)
+        return channel
+    end
+
+    function window:Divider()
+        return create("Frame", {
+            Parent = sidebar, LayoutOrder = nextOrder(sideState),
+            Size = UDim2.new(1, 0, 0, 1),
+            Theme = { BackgroundColor3 = "Stroke" },
+        })
+    end
+
+    function window:Section(options)
+        return textLabel((options and options.Title) or "Section", {
+            Parent = sidebar, LayoutOrder = nextOrder(sideState),
+            Weight = "Bold", TextSize = 11,
+            Theme = { TextColor3 = "SubText" },
+        })
+    end
+
+    -- Ready-made settings page: interface options, themes and configs.
+    function window:SettingsTab(options)
+        options = options or {}
+        local tab = self:Tab({ Title = options.Title or "Settings", Icon = options.Icon or "settings" })
+        local ui = tab:Section({ Title = "Interface", Icon = "layout-dashboard" })
+        local syncing = false
+        local function user(callback)
+            return function(value)
+                syncing = true
+                callback(value)
+                syncing = false
+            end
+        end
+
+        local scaleSlider = ui:Slider({
+            Title = "Interface scale", Suffix = "%", Step = 5,
+            Value = { Min = 50, Max = 150, Default = math.floor(Library.Scale * 100 + 0.5) },
+            Callback = user(function(percent)
+                Library:SetScale(percent / 100)
+            end),
+        })
+        local seeThrough = ui:Slider({
+            Title = "Transparency", Suffix = "%", Step = 5,
+            Value = { Min = 0, Max = 60, Default = math.floor(Library.Transparency * 100 + 0.5) },
+            Callback = user(function(percent)
+                Library:SetTransparency(percent / 100)
+            end),
+        })
+        local radiusSlider = ui:Slider({
+            Title = "Corner radius", Step = 1,
+            Value = { Min = 0, Max = 16, Default = Library.Radius },
+            Callback = user(function(radius)
+                Library:SetRadius(radius)
+            end),
+        })
+        local fontDropdown = ui:Dropdown({
+            Title = "Font", Values = Library:GetFonts(), Value = Library.FontName,
+            Callback = user(function(name)
+                if type(name) == "string" then
+                    Library:SetFont(name)
+                end
+            end),
+        })
+        local speedSlider = ui:Slider({
+            Title = "Animation speed", Desc = "0% turns animations off", Suffix = "%", Step = 10,
+            Value = { Min = 0, Max = 200, Default = math.floor(Library.Animation * 100 + 0.5) },
+            Callback = user(function(percent)
+                Library:SetAnimationSpeed(percent / 100)
+            end),
+        })
+        ui:Keybind({
+            Title = "Toggle interface", Value = self.ToggleKey,
+            ChangedCallback = function(key)
+                if key then
+                    self:SetToggleKey(key)
+                end
+            end,
+        })
+
+        tab:ThemeManager()
+        tab:ConfigManager()
+
+        Library:OnSettingsChanged(function()
+            if syncing then
+                return
+            end
+            scaleSlider:Set(Library.Scale * 100, true)
+            seeThrough:Set(Library.Transparency * 100, true)
+            radiusSlider:Set(Library.Radius, true)
+            fontDropdown:Set(Library.FontName, true)
+            speedSlider:Set(Library.Animation * 100, true)
+        end)
+        return tab
+    end
+
+    -- Dialog -----------------------------------------------------------
+    function window:Dialog(options)
+        options = options or {}
+        local shade = create("TextButton", {
+            Parent = main, ZIndex = 20,
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 1,
+        }, { corner(14) })
+        tween(shade, { BackgroundTransparency = 0.45 })
+        local card = create("Frame", {
+            Parent = shade, Active = true,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(300, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            Theme = { BackgroundColor3 = "Background" },
+        }, { corner(12), stroke(), padding(16), list(10) })
+        local pop = create("UIScale", { Parent = card, Scale = 0.85 })
+        tween(pop, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
+        textLabel(options.Title or "Dialog", { Parent = card, LayoutOrder = 1, Weight = "Bold", TextSize = 15 })
+        if options.Content then
+            textLabel(options.Content, { Parent = card, LayoutOrder = 2, TextSize = 12, Theme = { TextColor3 = "SubText" } })
+        end
+        local row = create("Frame", {
+            Parent = card, LayoutOrder = 3, BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 32),
+        }, { list(8, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
+        local buttons = options.Buttons or { { Title = "OK", Primary = true } }
+        for index, data in ipairs(buttons) do
+            local button = create("TextButton", {
+                Parent = row, LayoutOrder = index,
+                Size = UDim2.new(1 / #buttons, -8 * (#buttons - 1) / #buttons, 1, 0),
+                Text = data.Title,
+                Theme = { BackgroundColor3 = data.Primary and "Accent" or "Element", TextColor3 = "Text" },
+            }, { corner(8) })
+            if data.Primary then
+                themed[button].TextColor3 = nil
+                button.TextColor3 = Color3.new(1, 1, 1)
+            end
+            button.Activated:Connect(function()
+                shade:Destroy()
+                safeCall(data.Callback)
+            end)
+        end
+        return { Close = function()
+            shade:Destroy()
+        end }
+    end
+
+    -- Dragging, resizing, buttons --------------------------------------
+    local startPosition
+    onDrag(top, function()
+        startPosition = main.Position
+    end, function(change, start)
+        local delta = change.Position - start.Position
+        main.Position = UDim2.new(
+            startPosition.X.Scale, startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+    end)
+
+    if config.Transparency then
+        window:SetTransparency(config.Transparency)
+    end
+    if config.Scale then
+        window:SetScale(config.Scale)
+    end
+
+    if config.Resizable ~= false then
+        local grip = create("TextButton", {
+            Parent = main, ZIndex = 10,
+            AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+            Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1,
+        })
+        icon("move-diagonal-2", 12, "SubText", { Parent = grip, Position = UDim2.fromOffset(4, 4) })
+        local startSize, startPos
+        onDrag(grip, function()
+            startSize, startPos = main.Size, main.Position
+        end, function(change, start)
+            local delta = change.Position - start.Position
+            local newWidth = math.clamp(startSize.X.Offset + delta.X / scale.Scale, 420, 900)
+            local newHeight = math.clamp(startSize.Y.Offset + delta.Y / scale.Scale, 260, 650)
+            main.Size = UDim2.fromOffset(newWidth, newHeight)
+            -- keep the top-left corner fixed (anchor is centred)
+            main.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + (newWidth - startSize.X.Offset) * scale.Scale / 2,
+                startPos.Y.Scale, startPos.Y.Offset + (newHeight - startSize.Y.Offset) * scale.Scale / 2)
+        end)
+    end
+
+    minimize.Activated:Connect(function()
+        window:SetVisible(false)
+    end)
+    closeButton.Activated:Connect(function()
+        window:Dialog({
+            Title = "Close window?",
+            Content = "The interface will be removed.",
+            Buttons = {
+                { Title = "Cancel" },
+                { Title = "Close", Primary = true, Callback = function()
+                    window:Destroy()
+                end },
+            },
+        })
+    end)
+    opener.Activated:Connect(function()
+        window:SetVisible(true)
+    end)
+    table.insert(window.Connections, UserInputService.InputBegan:Connect(function(input, processed)
+        if not processed and window.ToggleKey and input.KeyCode == window.ToggleKey then
+            window:Toggle()
+        end
+    end))
+
+    tween(scale, { Scale = fit }, 0.4, Enum.EasingStyle.Back)
+    table.insert(self.Windows, window)
+    return window
+end
+
+-- Small draggable status pill. :SetText() to update it.
+function Library:Watermark(config)
+    config = config or {}
+    local gui = newScreen("AuroraUI_Watermark", 90)
+    local pill = create("TextLabel", {
+        Parent = gui, Active = true,
+        Position = config.Position or UDim2.fromOffset(12, 12),
+        AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28),
+        Text = config.Text or "AuroraUI", TextSize = 12,
+        Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
+    }, { corner(7), stroke("Accent"), padding(12, 0) })
+    local start
+    onDrag(pill, function()
+        start = pill.Position
+    end, function(change, input)
+        local delta = change.Position - input.Position
+        pill.Position = UDim2.new(start.X.Scale, start.X.Offset + delta.X, start.Y.Scale, start.Y.Offset + delta.Y)
+    end)
+    return {
+        SetText = function(_, text)
+            pill.Text = text
+        end,
+        SetVisible = function(_, visible)
+            gui.Enabled = visible
+        end,
+        Destroy = function()
+            gui:Destroy()
+        end,
+    }
+end
+
+return Library
+
