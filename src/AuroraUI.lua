@@ -1,5 +1,5 @@
 --[[
-    AuroraUI  v2.1.0
+    AuroraUI  v2.2.0
     A modern, smooth interface library for Roblox.
     https://github.com/mertcakh2-cmd/AuroraUI
     Icons: https://github.com/Footagesus/Icons (MIT)
@@ -13,7 +13,7 @@ local HttpService = game:GetService("HttpService")
 local ICONS_URL = "https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"
 
 local Library = {
-    Version = "2.1.0",
+    Version = "2.2.0",
     Radius = 6,           -- corner roundness: 0 = square, 8 = soft, 14 = very round
     FontName = "Gotham",
     Animation = 1,        -- tween speed multiplier: 0 = instant
@@ -26,7 +26,9 @@ local Library = {
     Windows = {},
     ThemeName = "Dark",
     Folder = "AuroraUI",
+    PremiumState = { Unlocked = false, Config = nil, Key = nil, Hooks = {}, Listeners = {}, Failures = 0, BlockedUntil = 0 },
 }
+local premium = Library.PremiumState
 
 ---------------------------------------------------------------------------
 -- Themes
@@ -264,6 +266,7 @@ local function onDrag(handle, began, moved, ended)
             return
         end
         local moveConnection, endConnection
+        local origin = input.Position
         if began then
             began(input)
         end
@@ -271,7 +274,7 @@ local function onDrag(handle, began, moved, ended)
             local mouseMove = input.UserInputType == Enum.UserInputType.MouseButton1
                 and change.UserInputType == Enum.UserInputType.MouseMovement
             if mouseMove or change == input then
-                moved(change, input)
+                moved(change, input, origin)
             end
         end)
         endConnection = UserInputService.InputEnded:Connect(function(finished)
@@ -820,7 +823,8 @@ local NOT_SAVED = { Button = true, Paragraph = true, Label = true, Stat = true, 
 local function collectFlags()
     local data = {}
     for flag, element in pairs(Library.Flags) do
-        if not NOT_SAVED[element.Type] and type(element.Get) == "function" then
+        local blocked = element.IsPremiumBlocked and element.IsPremiumBlocked()
+        if not NOT_SAVED[element.Type] and type(element.Get) == "function" and not blocked then
             local ok, value = pcall(element.Get, element)
             if ok then
                 if element.Type == "Colorpicker" then
@@ -1198,9 +1202,10 @@ local function baseElement(container, config, kind, rightWidth)
     })
 
     local offset = 0
+    local headerIcon
     if config.Icon then
         offset = 28
-        icon(config.Icon, 18, "Text", { Parent = header, Position = UDim2.fromOffset(0, 5) })
+        headerIcon = icon(config.Icon, 18, "Text", { Parent = header, Position = UDim2.fromOffset(0, 5) })
     end
 
     local column = create("Frame", {
@@ -1222,6 +1227,7 @@ local function baseElement(container, config, kind, rightWidth)
     desc.Visible = (config.Desc or "") ~= ""
 
     element.Card, element.Header, element.TitleLabel, element.DescLabel = card, header, title, desc
+    element.Column, element.ColumnOffset, element.HeaderIcon = column, offset, headerIcon
 
     function element:SetTitle(text)
         title.Text = text
@@ -1370,8 +1376,50 @@ function Elements:Space(height)
     })
 end
 
+-- Buttons = { { Title = "Discord", Icon = "message-circle", Callback = fn, Primary = true } }
 function Elements:Paragraph(config)
-    return baseElement(self, config, "Paragraph")
+    config = config or {}
+    local element = baseElement(self, config, "Paragraph")
+    if type(config.Buttons) == "table" and #config.Buttons > 0 then
+        local row = create("Frame", {
+            Parent = element.Card, LayoutOrder = 2,
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30),
+        }, { list(8, true) })
+        for index, data in ipairs(config.Buttons) do
+            local button = create("TextButton", {
+                Parent = row, LayoutOrder = index,
+                AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30),
+                Theme = { BackgroundColor3 = data.Primary and "Accent" or "Background" },
+            }, {
+                corner(8), stroke("Stroke", 0.4), padding(12, 0),
+                list(6, true, { VerticalAlignment = Enum.VerticalAlignment.Center }),
+            })
+            if not data.Primary then
+                hover(button, "Background")
+            end
+            if data.Icon then
+                local image = icon(data.Icon, 14, data.Primary and "Text" or "SubText", { Parent = button, LayoutOrder = 1 })
+                if data.Primary then
+                    themed[image] = nil
+                    image.ImageColor3 = Color3.new(1, 1, 1)
+                end
+            end
+            local label = create("TextLabel", {
+                Parent = button, LayoutOrder = 2, BackgroundTransparency = 1,
+                AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
+                Text = data.Title or "Button", TextSize = 12,
+                Theme = { TextColor3 = "Text" },
+            })
+            if data.Primary then
+                themed[label].TextColor3 = nil
+                label.TextColor3 = Color3.new(1, 1, 1)
+            end
+            button.Activated:Connect(function()
+                safeCall(data.Callback)
+            end)
+        end
+    end
+    return element
 end
 
 function Elements:Label(text)
@@ -2564,6 +2612,966 @@ function Elements:ConfigManager(config)
 end
 
 ---------------------------------------------------------------------------
+-- Premium: key-locked buttons, elements, sections and tabs
+---------------------------------------------------------------------------
+-- Like the key system below, this only gates the interface on the client.
+-- It keeps honest users on the free tier; real protection needs a
+-- KeyValidator that asks your own server.
+local GOLD_LIGHT, GOLD_DEEP, GOLD_INK = rgb(253, 224, 71), rgb(245, 158, 11), rgb(66, 38, 0)
+local OK_GREEN, BAD_RED = rgb(74, 222, 128), rgb(248, 113, 113)
+
+local function goldGradient(instance, rotation)
+    return create("UIGradient", {
+        Parent = instance,
+        Rotation = rotation or 25,
+        Color = ColorSequence.new(GOLD_LIGHT, GOLD_DEEP),
+    })
+end
+
+local function trim(text)
+    return (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function maskKey(key)
+    key = tostring(key or "")
+    if #key <= 4 then
+        return string.rep("*", #key)
+    end
+    return key:sub(1, 2) .. string.rep("*", math.min(#key - 4, 10)) .. key:sub(-2)
+end
+
+local function premiumFile()
+    local cfg = premium.Config or {}
+    return Library.Folder .. "/" .. (cfg.FileName or "premium") .. ".txt"
+end
+
+local function premiumAccepts(key)
+    local cfg = premium.Config
+    if not cfg then
+        return false
+    end
+    if cfg.KeyValidator then
+        local ok, result = pcall(cfg.KeyValidator, key)
+        return ok and result == true
+    end
+    local accepted = cfg.Key
+    if type(accepted) ~= "table" then
+        accepted = { accepted }
+    end
+    for _, candidate in ipairs(accepted) do
+        if candidate ~= nil and key == candidate then
+            return true
+        end
+    end
+    return false
+end
+
+local function setPremiumState(state)
+    state = state == true
+    if premium.Unlocked == state then
+        return
+    end
+    premium.Unlocked = state
+    local hooks = {}
+    for _, hook in pairs(premium.Hooks) do
+        table.insert(hooks, hook)
+    end
+    for _, hook in ipairs(hooks) do
+        pcall(hook, state)
+    end
+    local listeners = {}
+    for _, listener in ipairs(premium.Listeners) do
+        table.insert(listeners, listener)
+    end
+    for _, listener in ipairs(listeners) do
+        safeCall(listener, state)
+    end
+    if state and premium.Config then
+        safeCall(premium.Config.OnUnlock)
+    end
+end
+
+-- Set up (or replace) the premium rules. Re-uses a saved key when it is still valid.
+--   Key / KeyValidator, SaveKey (default true), FileName, Title, Description,
+--   Perks = { "..." }, GetKeyLink, MaxAttempts (5), Cooldown (30 s), OnUnlock
+function Library:SetPremium(config)
+    premium.Config = type(config) == "table" and config or {}
+    premium.Failures, premium.BlockedUntil, premium.Key = 0, 0, nil
+    setPremiumState(false)
+    if premium.Config.SaveKey ~= false and hasFiles() then
+        local ok, saved = pcall(function()
+            local path = premiumFile()
+            return isfile(path) and readfile(path) or nil
+        end)
+        saved = ok and trim(saved) or ""
+        if saved ~= "" and premiumAccepts(saved) then
+            premium.Key = saved
+            setPremiumState(true)
+        end
+    end
+    return premium.Unlocked
+end
+
+function Library:IsPremium()
+    return premium.Unlocked
+end
+
+-- Returns ok, message. May yield when your KeyValidator does.
+function Library:UnlockPremium(key)
+    if not premium.Config then
+        return false, "Premium is not set up."
+    end
+    if premium.Unlocked then
+        return true, "Premium is already unlocked."
+    end
+    local now = os.clock()
+    if now < premium.BlockedUntil then
+        return false, ("Too many attempts. Try again in %ds."):format(math.ceil(premium.BlockedUntil - now))
+    end
+    key = trim(key)
+    if key == "" then
+        return false, "Enter your key first."
+    end
+    if premiumAccepts(key) then
+        premium.Failures = 0
+        premium.Key = key
+        if premium.Config.SaveKey ~= false and hasFiles() then
+            pcall(function()
+                ensureFolder()
+                writefile(premiumFile(), key)
+            end)
+        end
+        setPremiumState(true)
+        return true, "Premium unlocked."
+    end
+    premium.Failures = premium.Failures + 1
+    if premium.Failures >= (premium.Config.MaxAttempts or 5) then
+        local wait = premium.Config.Cooldown or 30
+        premium.Failures = 0
+        premium.BlockedUntil = os.clock() + wait
+        return false, ("Too many attempts. Try again in %ds."):format(wait)
+    end
+    return false, "That key is not valid."
+end
+
+-- Re-locks everything. forget = false keeps the saved key file.
+function Library:LockPremium(forget)
+    premium.Key = nil
+    if forget ~= false and hasFiles() then
+        pcall(function()
+            local path = premiumFile()
+            if isfile(path) then
+                if type(delfile) == "function" then
+                    delfile(path)
+                else
+                    writefile(path, "")
+                end
+            end
+        end)
+    end
+    setPremiumState(false)
+end
+
+function Library:OnPremiumChanged(callback)
+    table.insert(premium.Listeners, callback)
+    return {
+        Disconnect = function()
+            for index, listener in ipairs(premium.Listeners) do
+                if listener == callback then
+                    table.remove(premium.Listeners, index)
+                    break
+                end
+            end
+        end,
+    }
+end
+
+-- Opens the key prompt on a window (the newest one when none is given).
+function Library:PromptPremium(window, options)
+    window = window or self.Windows[#self.Windows]
+    if window and window.PremiumPrompt then
+        return window:PremiumPrompt(options)
+    end
+    self:Notify({ Title = "Premium locked", Content = "Enter your premium key to use this.", Type = "Warning", Duration = 3 })
+end
+
+-- Runs callback now when premium is unlocked, otherwise asks for the key and runs it after.
+function Library:RequirePremium(callback, window)
+    if premium.Unlocked then
+        safeCall(callback)
+        return true
+    end
+    self:PromptPremium(window, { Callback = callback })
+    return false
+end
+
+local function premiumLabel(value)
+    if type(value) == "string" and value ~= "" then
+        return value:upper()
+    end
+    return "PREMIUM"
+end
+
+local function blockedBy(gates)
+    if premium.Unlocked then
+        return false
+    end
+    for _, gate in ipairs(gates) do
+        if gate.Required then
+            return true
+        end
+    end
+    return false
+end
+
+local function shake(frame)
+    local origin = frame.Position
+    task.spawn(function()
+        for _, dx in ipairs({ 9, -9, 6, -6, 0 }) do
+            tween(frame, { Position = UDim2.new(origin.X.Scale, origin.X.Offset + dx, origin.Y.Scale, origin.Y.Offset) }, 0.05)
+            task.wait(0.05)
+        end
+    end)
+end
+
+local function premiumPill(parent, text, onClick)
+    local pill = create("TextButton", {
+        Parent = parent,
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, 0, 0, 3),
+        AutomaticSize = Enum.AutomaticSize.X,
+        Size = UDim2.fromOffset(0, 22),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+    }, {
+        corner(11), padding(8, 0),
+        list(4, true, { VerticalAlignment = Enum.VerticalAlignment.Center }),
+    })
+    goldGradient(pill)
+    local mark = icon("lock", 11, "Text", { Parent = pill, LayoutOrder = 1 })
+    themed[mark] = nil
+    mark.ImageColor3 = GOLD_INK
+    create("TextLabel", {
+        Parent = pill, LayoutOrder = 2, BackgroundTransparency = 1,
+        AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
+        Text = text, TextSize = 10, TextColor3 = GOLD_INK, Weight = "Bold",
+    })
+    if onClick then
+        pill.Activated:Connect(onClick)
+    end
+    return pill
+end
+
+-- A full-width "locked" strip with the gold pill on the right.
+local function lockBar(parent, text, labelText, size, onClick)
+    local bar = create("TextButton", {
+        Parent = parent, Visible = false, ZIndex = 5,
+        Size = size or UDim2.new(1, 0, 1, 0),
+        Theme = { BackgroundColor3 = "Element" },
+    }, {
+        corner(10),
+        create("UIStroke", { Color = GOLD_DEEP, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+    })
+    local mark = icon("lock", 16, "Text", { Parent = bar, Position = UDim2.new(0, 12, 0.5, -8) })
+    themed[mark] = nil
+    mark.ImageColor3 = GOLD_DEEP
+    textLabel(text, {
+        Parent = bar, AutomaticSize = Enum.AutomaticSize.None,
+        Position = UDim2.fromOffset(36, 0),
+        Size = UDim2.new(1, -(36 + 40 + #labelText * 7), 1, 0),
+        TextSize = 12, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+        Theme = { TextColor3 = "SubText" },
+    })
+    local pill = premiumPill(bar, labelText, onClick)
+    pill.AnchorPoint = Vector2.new(1, 0.5)
+    pill.Position = UDim2.new(1, -10, 0.5, 0)
+    bar.Activated:Connect(onClick)
+    return bar
+end
+
+-- Cards built with baseElement: keep the title, hide the controls, add the pill.
+local function premiumCard(element, text, window, gate)
+    local card, header, column = element.Card, element.Header, element.Column
+    local columnSize = column.Size
+    local active = false
+    local hidden = {}
+    local function prompt()
+        Library:PromptPremium(window)
+    end
+
+    local goldStroke = create("UIStroke", {
+        Parent = card, Enabled = false, Color = GOLD_DEEP, Transparency = 0.6,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    })
+    local pill = premiumPill(header, text, prompt)
+    pill.Visible = false
+    -- the card is laid out by a UIListLayout, so the click catcher lives in the header
+    local overlay = create("TextButton", {
+        Parent = header, ZIndex = 5, Visible = false,
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(-12, -10),
+        Size = UDim2.new(1, 24, 1, 20),
+    })
+    overlay.Activated:Connect(prompt)
+    overlay.MouseEnter:Connect(function()
+        tween(goldStroke, { Transparency = 0.1 }, 0.15)
+    end)
+    overlay.MouseLeave:Connect(function()
+        tween(goldStroke, { Transparency = 0.6 }, 0.2)
+    end)
+
+    local function lockDown()
+        if active then
+            return
+        end
+        active = true
+        hidden = {}
+        for _, child in ipairs(card:GetChildren()) do
+            if child:IsA("GuiObject") and child ~= header then
+                hidden[child] = child.Visible
+                child.Visible = false
+            end
+        end
+        for _, child in ipairs(header:GetChildren()) do
+            if child:IsA("GuiObject") and child ~= column and child ~= element.HeaderIcon
+                and child ~= pill and child ~= overlay then
+                hidden[child] = child.Visible
+                child.Visible = false
+            end
+        end
+        column.Size = UDim2.new(1, -(element.ColumnOffset + 30 + #text * 7 + 12), 0, 0)
+        goldStroke.Enabled = true
+        pill.Visible = true
+        overlay.Visible = true
+        element.TitleLabel.TextTransparency = 0.3
+        element.DescLabel.TextTransparency = 0.5
+    end
+    local function liftUp()
+        if not active then
+            return
+        end
+        active = false
+        for child, wasVisible in pairs(hidden) do
+            if child.Parent then
+                child.Visible = wasVisible
+            end
+        end
+        hidden = {}
+        column.Size = columnSize
+        goldStroke.Enabled = false
+        pill.Visible = false
+        overlay.Visible = false
+        local fade = element.Locked and 0.55 or 0
+        element.TitleLabel.TextTransparency = fade
+        element.DescLabel.TextTransparency = fade
+    end
+    local function refresh()
+        if gate.Required and not premium.Unlocked then
+            lockDown()
+        else
+            liftUp()
+        end
+    end
+
+    function element:SetPremium(required)
+        gate.Required = required ~= false
+        refresh()
+    end
+    track(premium.Hooks, card, refresh)
+    refresh()
+end
+
+-- Collapsible sections: the body is swapped for a locked strip.
+local function premiumSection(section, text, window, gate, startOpen)
+    local body = section.Frame
+    local holder = body.Parent
+    local wantOpen = startOpen
+    local originalSetOpened = section.SetOpened
+    local banner = lockBar(holder, "Unlock Premium to use this section", text, UDim2.new(1, 0, 0, 40), function()
+        Library:PromptPremium(window)
+    end)
+    banner.LayoutOrder = 3
+    local function refresh()
+        local locked = gate.Required and not premium.Unlocked
+        banner.Visible = locked
+        body.Visible = wantOpen and not locked
+    end
+    function section:SetOpened(value)
+        wantOpen = value
+        originalSetOpened(self, value)
+        refresh()
+    end
+    function section:SetPremium(required)
+        gate.Required = required ~= false
+        refresh()
+    end
+    track(premium.Hooks, banner, refresh)
+    refresh()
+end
+
+-- Bare instances (ButtonGroup, Image): children are hidden behind one locked strip.
+local function premiumBare(instance, text, window, gate)
+    local active = false
+    local hidden = {}
+    local bar = lockBar(instance, "Premium - click to unlock", text, nil, function()
+        Library:PromptPremium(window)
+    end)
+    local function refresh()
+        local locked = gate.Required and not premium.Unlocked
+        if locked and not active then
+            active = true
+            hidden = {}
+            for _, child in ipairs(instance:GetChildren()) do
+                if child:IsA("GuiObject") and child ~= bar then
+                    hidden[child] = child.Visible
+                    child.Visible = false
+                end
+            end
+            bar.Visible = true
+        elseif not locked and active then
+            active = false
+            for child, wasVisible in pairs(hidden) do
+                if child.Parent then
+                    child.Visible = wasVisible
+                end
+            end
+            hidden = {}
+            bar.Visible = false
+        end
+    end
+    track(premium.Hooks, bar, refresh)
+    refresh()
+end
+
+-- Tabs: a lock icon in the sidebar and a "this tab is premium" page instead of the content.
+local function premiumTab(window, tab, button, page, content, titleLabel, gate)
+    local text = tab.Title
+    local lockPage = create("Frame", {
+        Parent = content, Visible = false,
+        BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+    })
+    local card = create("Frame", {
+        Parent = lockPage,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.new(1, -40, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        Theme = { BackgroundColor3 = "Element" },
+    }, {
+        corner(14),
+        create("UIStroke", { Color = GOLD_DEEP, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+        create("UISizeConstraint", { MaxSize = Vector2.new(320, 10000) }),
+        padding(18),
+        list(8, false, { HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+    })
+    local badge = create("Frame", {
+        Parent = card, LayoutOrder = 1,
+        Size = UDim2.fromOffset(52, 52), BackgroundColor3 = Color3.new(1, 1, 1),
+    }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    goldGradient(badge)
+    local badgeIcon = icon("lock", 24, "Text", { Parent = badge, Position = UDim2.fromOffset(14, 14) })
+    themed[badgeIcon] = nil
+    badgeIcon.ImageColor3 = GOLD_INK
+    textLabel(text .. " is Premium", {
+        Parent = card, LayoutOrder = 2, Weight = "Bold", TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Center,
+    })
+    local cfg = premium.Config or {}
+    textLabel(cfg.TabDescription or "Enter your key to unlock this tab and everything inside it.", {
+        Parent = card, LayoutOrder = 3, TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Theme = { TextColor3 = "SubText" },
+    })
+    local unlock = create("TextButton", {
+        Parent = card, LayoutOrder = 4,
+        Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.new(1, 1, 1),
+        Text = "Unlock with key", TextColor3 = GOLD_INK, Weight = "Bold",
+    }, { corner(8) })
+    goldGradient(unlock)
+    unlock.Activated:Connect(function()
+        Library:PromptPremium(window)
+    end)
+
+    local mark = icon("lock", 12, "Text", {
+        Parent = button,
+        AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0),
+    })
+    themed[mark] = nil
+    mark.ImageColor3 = GOLD_DEEP
+
+    local function locked()
+        return gate.Required and not premium.Unlocked
+    end
+    function tab.SetPageVisible(active)
+        local isLocked = locked()
+        page.Visible = active and not isLocked
+        lockPage.Visible = active and isLocked
+    end
+    local function refresh()
+        local isLocked = locked()
+        mark.Visible = isLocked
+        titleLabel.Size = UDim2.new(1, isLocked and -56 or -38, 1, 0)
+        tab.SetPageVisible(tab.Active)
+    end
+    function tab:SetPremium(required)
+        gate.Required = required ~= false
+        refresh()
+    end
+    tab.PremiumGates = { gate }
+    track(premium.Hooks, lockPage, refresh)
+    refresh()
+end
+
+-- The key prompt (a modal inside the window).
+local function premiumPrompt(window, parent, options)
+    options = options or {}
+    if premium.Unlocked then
+        Library:Notify({ Title = "Premium is already active", Duration = 2 })
+        return
+    end
+    local cfg = premium.Config
+    if not cfg then
+        Library:Notify({ Title = "Premium is not set up", Content = "This script has no premium keys configured.", Type = "Warning", Duration = 4 })
+        return
+    end
+    if window.PromptOpen then
+        return
+    end
+    window.PromptOpen = true
+
+    local shade = create("TextButton", {
+        Parent = parent, ZIndex = 20,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+    }, { corner(14) })
+    tween(shade, { BackgroundTransparency = 0.4 })
+    local card = create("Frame", {
+        Parent = shade, Active = true,
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(320, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        Theme = { BackgroundColor3 = "Background" },
+    }, {
+        corner(14),
+        create("UIStroke", { Color = GOLD_DEEP, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+        padding(16), list(10),
+    })
+    local pop = create("UIScale", { Parent = card, Scale = 0.85 })
+    tween(pop, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
+
+    local head = create("Frame", {
+        Parent = card, LayoutOrder = 1,
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44),
+    })
+    local badge = create("Frame", {
+        Parent = head, Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Color3.new(1, 1, 1),
+    }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    goldGradient(badge)
+    local crown = icon("crown", 22, "Text", { Parent = badge, Position = UDim2.fromOffset(11, 11) })
+    themed[crown] = nil
+    crown.ImageColor3 = GOLD_INK
+    textLabel(cfg.Title or "Unlock Premium", {
+        Parent = head, Weight = "Bold", TextSize = 16,
+        AutomaticSize = Enum.AutomaticSize.None,
+        Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -86, 1, 0),
+        TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local closeX = create("TextButton", {
+        Parent = head, BackgroundTransparency = 1,
+        Position = UDim2.new(1, -24, 0, 0), Size = UDim2.fromOffset(24, 24),
+    })
+    icon("x", 16, "SubText", { Parent = closeX, Position = UDim2.fromOffset(4, 4) })
+
+    textLabel(cfg.Description or "Enter your key to unlock every premium feature.", {
+        Parent = card, LayoutOrder = 2, TextSize = 12, Theme = { TextColor3 = "SubText" },
+    })
+    if type(cfg.Perks) == "table" and #cfg.Perks > 0 then
+        local perks = create("Frame", {
+            Parent = card, LayoutOrder = 3, BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        }, { list(4) })
+        for index, perk in ipairs(cfg.Perks) do
+            local row = create("Frame", {
+                Parent = perks, LayoutOrder = index,
+                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18),
+            })
+            local tick = icon("check", 14, "Text", { Parent = row, Position = UDim2.fromOffset(0, 2) })
+            themed[tick] = nil
+            tick.ImageColor3 = OK_GREEN
+            textLabel(perk, {
+                Parent = row, AutomaticSize = Enum.AutomaticSize.None,
+                Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0),
+                TextSize = 12, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+            })
+        end
+    end
+
+    local box = create("TextBox", {
+        Parent = card, LayoutOrder = 4,
+        Size = UDim2.new(1, 0, 0, 36),
+        ClearTextOnFocus = false, PlaceholderText = "Premium key...",
+        Theme = { BackgroundColor3 = "Element", TextColor3 = "Text", PlaceholderColor3 = "SubText" },
+    }, { corner(8), stroke(), padding(10, 0) })
+    local status = textLabel("", { Parent = card, LayoutOrder = 5, TextSize = 12, Visible = false })
+    themed[status] = nil
+
+    local row = create("Frame", {
+        Parent = card, LayoutOrder = 6,
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
+    }, { list(8, true) })
+    local count = cfg.GetKeyLink and 3 or 2
+    local function cardButton(text, order, gold)
+        local props = {
+            Parent = row, LayoutOrder = order,
+            Size = UDim2.new(1 / count, -8 * (count - 1) / count, 1, 0),
+            Text = text,
+        }
+        if gold then
+            props.BackgroundColor3 = Color3.new(1, 1, 1)
+            props.TextColor3 = GOLD_INK
+            props.Weight = "Bold"
+        else
+            props.Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" }
+        end
+        local button = create("TextButton", props, { corner(8) })
+        if gold then
+            goldGradient(button)
+        end
+        return button
+    end
+    local linkButton = cfg.GetKeyLink and cardButton("Get Key", 1, false)
+    local cancel = cardButton("Cancel", cfg.GetKeyLink and 2 or 1, false)
+    local unlock = cardButton("Unlock", cfg.GetKeyLink and 3 or 2, true)
+
+    local function close()
+        window.PromptOpen = false
+        if shade.Parent then
+            shade:Destroy()
+        end
+    end
+    local busy = false
+    -- unlocked some other way (another prompt, the redeem card, a script): close this one
+    track(premium.Hooks, shade, function(state)
+        if state and not busy then
+            close()
+        end
+    end)
+    local function submit()
+        if busy then
+            return
+        end
+        busy = true
+        status.Visible = true
+        status.TextColor3 = theme().SubText
+        status.Text = "Checking..."
+        local ok, message = Library:UnlockPremium(box.Text)
+        if shade.Parent then
+            status.Text = message
+            if ok then
+                status.TextColor3 = OK_GREEN
+                task.wait(0.7)
+                close()
+            else
+                status.TextColor3 = BAD_RED
+                shake(card)
+            end
+        end
+        busy = false
+        if ok then
+            Library:Notify({
+                Title = "Premium unlocked", Content = "Every premium feature is now available.",
+                Type = "Success", Icon = "crown", Duration = 4,
+            })
+            safeCall(options.Callback)
+        end
+    end
+    unlock.Activated:Connect(submit)
+    box.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            submit()
+        end
+    end)
+    cancel.Activated:Connect(close)
+    closeX.Activated:Connect(close)
+    shade.Activated:Connect(close)
+    if linkButton then
+        linkButton.Activated:Connect(function()
+            status.Visible = true
+            status.TextColor3 = theme().SubText
+            status.Text = copyText(cfg.GetKeyLink) and "Link copied to clipboard." or cfg.GetKeyLink
+        end)
+    end
+    pcall(function()
+        box:CaptureFocus()
+    end)
+    return { Close = close }
+end
+
+-- Inline "redeem your key" card: perks, a key box and the current state.
+function Elements:PremiumCard(config)
+    config = config or {}
+    local cfg = premium.Config or {}
+    local frame = create("Frame", {
+        Parent = self.Frame, LayoutOrder = nextOrder(self),
+        Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = Color3.new(1, 1, 1),
+    }, {
+        corner(12),
+        create("UIStroke", { Color = GOLD_DEEP, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+        padding(14), list(8),
+    })
+    create("UIGradient", {
+        Parent = frame, Rotation = 35,
+        Color = ColorSequence.new(rgb(62, 47, 14), rgb(30, 24, 11)),
+    })
+    local soft = rgb(226, 214, 178)
+
+    local head = create("Frame", {
+        Parent = frame, LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26),
+    })
+    local crown = icon(config.Icon or "crown", 20, "Text", { Parent = head, Position = UDim2.fromOffset(0, 3) })
+    themed[crown] = nil
+    crown.ImageColor3 = GOLD_LIGHT
+    local title = textLabel(config.Title or "AuroraUI Premium", {
+        Parent = head, Weight = "Bold", TextSize = 15,
+        AutomaticSize = Enum.AutomaticSize.None,
+        Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -108, 1, 0),
+        TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    themed[title] = nil
+    title.TextColor3 = GOLD_LIGHT
+    local chip = create("TextLabel", {
+        Parent = head, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.fromOffset(66, 20), TextSize = 10, Weight = "Bold",
+        BackgroundColor3 = rgb(96, 74, 24), TextColor3 = GOLD_LIGHT, Text = "LOCKED",
+    }, { corner(10) })
+
+    local desc = textLabel(config.Desc or cfg.Description or "Enter your key to unlock every premium feature.", {
+        Parent = frame, LayoutOrder = 2, TextSize = 12,
+    })
+    themed[desc] = nil
+    desc.TextColor3 = soft
+    local perkList = config.Perks or cfg.Perks
+    if type(perkList) == "table" and #perkList > 0 then
+        local perks = create("Frame", {
+            Parent = frame, LayoutOrder = 3, BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+        }, { list(3) })
+        for index, perk in ipairs(perkList) do
+            local row = create("Frame", {
+                Parent = perks, LayoutOrder = index,
+                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18),
+            })
+            local tick = icon("check", 14, "Text", { Parent = row, Position = UDim2.fromOffset(0, 2) })
+            themed[tick] = nil
+            tick.ImageColor3 = OK_GREEN
+            local line = textLabel(perk, {
+                Parent = row, AutomaticSize = Enum.AutomaticSize.None,
+                Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0),
+                TextSize = 12, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
+            })
+            themed[line] = nil
+            line.TextColor3 = soft
+        end
+    end
+
+    local redeemRow = create("Frame", {
+        Parent = frame, LayoutOrder = 4, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
+    })
+    local box = create("TextBox", {
+        Parent = redeemRow, Size = UDim2.new(1, -92, 1, 0),
+        ClearTextOnFocus = false, PlaceholderText = "Paste your key...",
+        BackgroundColor3 = rgb(24, 19, 9), TextColor3 = Color3.new(1, 1, 1),
+        PlaceholderColor3 = rgb(150, 135, 95),
+    }, {
+        corner(8), padding(10, 0),
+        create("UIStroke", { Color = GOLD_DEEP, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+    })
+    local redeem = create("TextButton", {
+        Parent = redeemRow, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
+        Size = UDim2.new(0, 84, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1),
+        Text = "Redeem", TextColor3 = GOLD_INK, Weight = "Bold",
+    }, { corner(8) })
+    goldGradient(redeem)
+
+    local activeRow = create("Frame", {
+        Parent = frame, LayoutOrder = 4, BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 34), Visible = false,
+    })
+    local keyLabel = create("TextLabel", {
+        Parent = activeRow, BackgroundTransparency = 1,
+        Size = UDim2.new(1, -110, 1, 0), TextXAlignment = Enum.TextXAlignment.Left,
+        TextSize = 12, TextColor3 = soft, Text = "",
+    })
+    local release = create("TextButton", {
+        Parent = activeRow, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
+        Size = UDim2.new(0, 100, 1, 0), BackgroundColor3 = rgb(96, 74, 24),
+        Text = "Deactivate", TextColor3 = GOLD_LIGHT,
+    }, { corner(8) })
+
+    local status = textLabel("", { Parent = frame, LayoutOrder = 5, TextSize = 12, Visible = false })
+    themed[status] = nil
+    status.TextColor3 = soft
+
+    local function refresh()
+        local on = premium.Unlocked
+        redeemRow.Visible = not on
+        activeRow.Visible = on
+        chip.Text = on and "ACTIVE" or "LOCKED"
+        chip.BackgroundColor3 = on and OK_GREEN or rgb(96, 74, 24)
+        chip.TextColor3 = on and rgb(8, 48, 24) or GOLD_LIGHT
+        keyLabel.Text = "Key  " .. maskKey(premium.Key)
+        if on then
+            status.Visible = false
+        end
+    end
+    track(premium.Hooks, frame, refresh)
+    refresh()
+
+    local busy = false
+    local function submit()
+        if busy then
+            return
+        end
+        busy = true
+        status.Visible = true
+        status.TextColor3 = soft
+        status.Text = "Checking..."
+        local ok, message = Library:UnlockPremium(box.Text)
+        if frame.Parent then
+            status.Text = message
+            status.TextColor3 = ok and OK_GREEN or BAD_RED
+            status.Visible = not ok
+        end
+        busy = false
+        if ok then
+            Library:Notify({
+                Title = "Premium unlocked", Content = "Every premium feature is now available.",
+                Type = "Success", Icon = "crown", Duration = 4,
+            })
+        end
+    end
+    redeem.Activated:Connect(submit)
+    box.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            submit()
+        end
+    end)
+    release.Activated:Connect(function()
+        Library:LockPremium()
+        Library:Notify({ Title = "Premium deactivated", Content = "Your saved key was removed.", Duration = 3 })
+    end)
+
+    return {
+        Card = frame,
+        SetVisible = function(_, visible)
+            frame.Visible = visible
+        end,
+        Destroy = function()
+            frame:Destroy()
+        end,
+    }
+end
+
+-- Wrap element constructors: `Premium = true` (or a label such as "VIP") locks one
+-- element; containers (sections, premium tabs) pass the lock down to what they hold.
+local function gatedConfig(config, gates)
+    local copy = {}
+    for key, value in pairs(config) do
+        copy[key] = value
+    end
+    for _, key in ipairs({ "Callback", "ChangedCallback" }) do
+        local callback = config[key]
+        if type(callback) == "function" then
+            copy[key] = function(...)
+                if blockedBy(gates) then
+                    return
+                end
+                return callback(...)
+            end
+        end
+    end
+    if type(config.Buttons) == "table" then
+        copy.Buttons = {}
+        for index, data in ipairs(config.Buttons) do
+            local entry = {}
+            for key, value in pairs(data) do
+                entry[key] = value
+            end
+            local callback = data.Callback
+            if type(callback) == "function" then
+                entry.Callback = function(...)
+                    if blockedBy(gates) then
+                        return
+                    end
+                    return callback(...)
+                end
+            end
+            copy.Buttons[index] = entry
+        end
+    end
+    return copy
+end
+
+local PREMIUM_READY = {
+    "Section", "Paragraph", "Button", "Toggle", "Slider", "Input", "Dropdown", "Colorpicker",
+    "Keybind", "ProgressBar", "Code", "Checkbox", "Segmented", "Stepper", "ButtonGroup", "Stat", "Image",
+}
+for _, name in ipairs(PREMIUM_READY) do
+    local original = Elements[name]
+    Elements[name] = function(self, config, ...)
+        local request = type(config) == "table" and config.Premium or nil
+        if request == false then
+            request = nil
+        end
+        local gates = {}
+        for _, gate in ipairs(self.PremiumGates or {}) do
+            table.insert(gates, gate)
+        end
+        local ownGate
+        if request then
+            ownGate = { Required = true }
+            table.insert(gates, ownGate)
+        end
+        local options = config
+        if #gates > 0 and type(config) == "table" then
+            options = gatedConfig(config, gates)
+        end
+        local result = original(self, options, ...)
+        if #gates == 0 or result == nil then
+            return result
+        end
+
+        local text = premiumLabel(request)
+        if typeof(result) == "Instance" then
+            if ownGate then
+                premiumBare(result, text, self.Window, ownGate)
+            end
+        elseif result.SetOpened and result.Frame then
+            result.PremiumGates = gates
+            if ownGate then
+                premiumSection(result, text, self.Window, ownGate, config.Opened ~= false)
+            end
+        elseif result.Header then
+            result.IsPremiumBlocked = function()
+                return blockedBy(gates)
+            end
+            for _, method in ipairs({ "Set", "Fire" }) do
+                local inner = result[method]
+                if type(inner) == "function" then
+                    result[method] = function(element, ...)
+                        if blockedBy(gates) then
+                            return
+                        end
+                        return inner(element, ...)
+                    end
+                end
+            end
+            if ownGate then
+                premiumCard(result, text, self.Window, ownGate)
+            end
+        end
+        return result
+    end
+end
+
+---------------------------------------------------------------------------
 -- Key system
 ---------------------------------------------------------------------------
 -- Note: a client-side key check only gates the UI. It is NOT real security.
@@ -2729,6 +3737,9 @@ function Library:CreateWindow(config)
     if config.KeySystem and not runKeySystem(config.KeySystem, title) then
         return nil
     end
+    if type(config.Premium) == "table" then
+        self:SetPremium(config.Premium)
+    end
 
     local window = {
         Tabs = {},
@@ -2736,6 +3747,7 @@ function Library:CreateWindow(config)
         ToggleKey = config.ToggleKey or Enum.KeyCode.RightShift,
         Connections = {},
         Visible = true,
+        PromptOpen = false,
     }
     local size = config.Size or UDim2.fromOffset(580, 400)
     local width, height = size.X.Offset, size.Y.Offset
@@ -2787,6 +3799,16 @@ function Library:CreateWindow(config)
     local autoFit, userScale = fit, 1
     local scale = create("UIScale", { Parent = main, Scale = fit * 0.9 })
     shadeGradient(main, 0.1)
+
+    local backdrop
+    if config.Background then
+        local bg = type(config.Background) == "table" and config.Background or { Image = config.Background }
+        backdrop = create("ImageLabel", {
+            Parent = main, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Image = bg.Image or "", ImageTransparency = bg.Transparency or 0.85,
+            ScaleType = Enum.ScaleType.Crop,
+        }, { corner(14) })
+    end
 
     local function syncShadow()
         shadow.Position = main.Position
@@ -2841,12 +3863,46 @@ function Library:CreateWindow(config)
             Size = UDim2.fromOffset(28, 28),
             Theme = { BackgroundColor3 = "Background" },
         }, { corner(7) })
-        icon(iconName, 16, "SubText", { Parent = button, Position = UDim2.fromOffset(6, 6) })
+        local image = icon(iconName, 16, "SubText", { Parent = button, Position = UDim2.fromOffset(6, 6) })
         hover(button, "Background")
-        return button
+        return button, image
     end
     local minimize = windowButton("minus", -70)
     local closeButton = windowButton("x", -38)
+
+    -- extra buttons left of minimize: window:TopbarButton({ Icon = "moon", Callback = fn })
+    local topButtons = {}
+    local function layoutTopButtons()
+        for index, entry in ipairs(topButtons) do
+            entry.Button.Position = UDim2.new(1, -70 - index * 32, 0, 10)
+        end
+        heading.Size = UDim2.new(1, -(titleOffset + 80 + #topButtons * 32), 1, 0)
+    end
+    function window:TopbarButton(options)
+        options = options or {}
+        local button, image = windowButton(options.Icon or "settings", -70)
+        local entry = { Button = button }
+        table.insert(topButtons, entry)
+        layoutTopButtons()
+        button.Activated:Connect(function()
+            safeCall(options.Callback)
+        end)
+        return {
+            SetIcon = function(_, name)
+                applyIcon(image, name)
+            end,
+            Destroy = function()
+                button:Destroy()
+                for index, other in ipairs(topButtons) do
+                    if other == entry then
+                        table.remove(topButtons, index)
+                        break
+                    end
+                end
+                layoutTopButtons()
+            end,
+        }
+    end
 
     create("Frame", {
         Parent = main, Position = UDim2.fromOffset(0, 48),
@@ -2924,20 +3980,75 @@ function Library:CreateWindow(config)
         })
     end
 
-    -- floating button shown while hidden (mobile friendly)
+    -- floating, draggable button shown while the window is hidden (mobile friendly)
+    local openConfig = type(config.OpenButton) == "table" and config.OpenButton or {}
     local opener = create("TextButton", {
-        Parent = gui, Visible = false,
+        Parent = gui, Visible = false, Active = true,
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 8),
+        Position = openConfig.Position or UDim2.new(0.5, 0, 0, 10),
         AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromOffset(0, 34),
-        Text = title,
-        Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
-    }, { corner(17), stroke("Accent"), padding(16, 0) })
+        Size = UDim2.fromOffset(0, 38),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+    }, {
+        corner(19), padding(14, 0),
+        list(8, true, { VerticalAlignment = Enum.VerticalAlignment.Center }),
+        create("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+    })
+    local openGradient = accentGradient(opener, 0)
+    if openConfig.Color then
+        openGradient.Color = openConfig.Color
+        gradients[openGradient] = nil
+    end
+    local openIcon = icon(openConfig.Icon or config.Icon or "layout-grid", 16, "Text", { Parent = opener, LayoutOrder = 1 })
+    themed[openIcon] = nil
+    openIcon.ImageColor3 = Color3.new(1, 1, 1)
+    local openText = create("TextLabel", {
+        Parent = opener, LayoutOrder = 2, BackgroundTransparency = 1,
+        AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
+        Text = openConfig.Title or title, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), Weight = "Bold",
+    })
+    local openDragged, openOrigin = false, nil
+    onDrag(opener, function()
+        openDragged = false
+        openOrigin = opener.Position
+    end, function(change, _, origin)
+        if openConfig.Draggable == false then
+            return
+        end
+        local delta = change.Position - origin
+        if math.abs(delta.X) + math.abs(delta.Y) > 6 then
+            openDragged = true
+        end
+        if openDragged then
+            opener.Position = UDim2.new(
+                openOrigin.X.Scale, openOrigin.X.Offset + delta.X,
+                openOrigin.Y.Scale, openOrigin.Y.Offset + delta.Y)
+        end
+    end)
+
+    -- optional background blur while the window is open
+    local blur
+    local blurSize = type(config.Blur) == "number" and config.Blur or 14
+    local function applyBlur()
+        if window.BlurEnabled and not blur then
+            blur = Instance.new("BlurEffect")
+            blur.Name = "AuroraUI_Blur"
+            blur.Size = 0
+            blur.Parent = game:GetService("Lighting")
+        end
+        if blur then
+            tween(blur, { Size = (window.BlurEnabled and window.Visible) and blurSize or 0 }, 0.3)
+        end
+    end
+    function window:SetBlur(enabled)
+        self.BlurEnabled = enabled == true
+        applyBlur()
+    end
 
     function window:SetVisible(visible)
         self.Visible = visible
-        opener.Visible = not visible
+        opener.Visible = (not visible) and openConfig.Enabled ~= false
+        applyBlur()
         if visible then
             main.Visible = true
             scale.Scale = fit * 0.9
@@ -2982,7 +4093,40 @@ function Library:CreateWindow(config)
     end
     function window:SetTitle(text)
         titleLabel.Text = text
-        opener.Text = text
+        openText.Text = text
+    end
+    -- { Title, Icon, Color = ColorSequence, Enabled, Draggable }
+    function window:EditOpenButton(options)
+        options = options or {}
+        if options.Title then
+            openText.Text = options.Title
+        end
+        if options.Icon then
+            applyIcon(openIcon, options.Icon)
+        end
+        if options.Color then
+            openGradient.Color = options.Color
+            gradients[openGradient] = nil
+        end
+        if options.Draggable ~= nil then
+            openConfig.Draggable = options.Draggable
+        end
+        if options.Enabled ~= nil then
+            openConfig.Enabled = options.Enabled
+            opener.Visible = (not self.Visible) and openConfig.Enabled ~= false
+        end
+    end
+    function window:SetBackground(image, transparency)
+        if not backdrop then
+            backdrop = create("ImageLabel", {
+                Parent = main, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                ScaleType = Enum.ScaleType.Crop, ZIndex = 1,
+            }, { corner(14) })
+            backdrop.LayoutOrder = -1
+        end
+        backdrop.Image = image or ""
+        backdrop.ImageTransparency = transparency or backdrop.ImageTransparency or 0.85
+        backdrop.Visible = image ~= nil and image ~= ""
     end
     function window:Notify(options)
         return Library:Notify(options)
@@ -2996,6 +4140,9 @@ function Library:CreateWindow(config)
                 table.remove(Library.Windows, index)
                 break
             end
+        end
+        if blur then
+            blur:Destroy()
         end
         gui:Destroy()
         shadow:Destroy()
@@ -3042,6 +4189,66 @@ function Library:CreateWindow(config)
         }
     end
 
+    -- Premium ----------------------------------------------------------
+    function window:PremiumPrompt(options)
+        return premiumPrompt(self, main, options)
+    end
+
+    -- "FREE" / "PREMIUM" status tag in the top bar (click to enter a key or deactivate)
+    if type(config.Premium) == "table" and config.Premium.StatusTag ~= false then
+        local status = create("TextButton", {
+            Parent = heading, LayoutOrder = 90,
+            AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+        }, {
+            corner(11), padding(8, 0),
+            list(4, true, { VerticalAlignment = Enum.VerticalAlignment.Center }),
+        })
+        local statusGold = goldGradient(status)
+        local statusIcon = icon("lock", 11, "Text", { Parent = status, LayoutOrder = 1 })
+        local statusText = create("TextLabel", {
+            Parent = status, LayoutOrder = 2, BackgroundTransparency = 1,
+            AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0),
+            TextSize = 10, Weight = "Bold", Text = "FREE",
+        })
+        local function renderStatus()
+            if premium.Unlocked then
+                themed[status], themed[statusIcon], themed[statusText] = nil, nil, nil
+                statusGold.Enabled = true
+                status.BackgroundColor3 = Color3.new(1, 1, 1)
+                statusIcon.ImageColor3 = GOLD_INK
+                statusText.TextColor3 = GOLD_INK
+                statusText.Text = premiumLabel(config.Premium.Label)
+                applyIcon(statusIcon, "crown")
+            else
+                statusGold.Enabled = false
+                paint(status, { BackgroundColor3 = "Hover" })
+                paint(statusIcon, { ImageColor3 = "SubText" })
+                paint(statusText, { TextColor3 = "SubText" })
+                statusText.Text = "FREE"
+                applyIcon(statusIcon, "lock")
+            end
+        end
+        track(premium.Hooks, status, renderStatus)
+        renderStatus()
+        status.Activated:Connect(function()
+            if premium.Unlocked then
+                window:Dialog({
+                    Title = "Premium is active",
+                    Content = "Key: " .. maskKey(premium.Key),
+                    Buttons = {
+                        { Title = "Close" },
+                        { Title = "Deactivate", Primary = true, Callback = function()
+                            Library:LockPremium()
+                        end },
+                    },
+                })
+            else
+                Library:PromptPremium(window)
+            end
+        end)
+    end
+
     -- Tabs / channels / sidebar ----------------------------------------
     local sideState = { Order = 0 }
 
@@ -3051,8 +4258,8 @@ function Library:CreateWindow(config)
         end
         for _, other in ipairs(self.Tabs) do
             local active = other == tab
-            other.Page.Visible = active
             other.Active = active
+            other.SetPageVisible(active)
             other.Render()
         end
         self.ActiveTab = tab
@@ -3091,6 +4298,9 @@ function Library:CreateWindow(config)
         tab.Active = false
         tab.SideButton = button
         tab.Title = options.Title or "Tab"
+        tab.SetPageVisible = function(active)
+            page.Visible = active
+        end
 
         local badge
         function tab:SetBadge(text)
@@ -3138,6 +4348,9 @@ function Library:CreateWindow(config)
             tab:Select()
         end)
         table.insert(window.Tabs, tab)
+        if options.Premium then
+            premiumTab(window, tab, button, page, content, label, { Required = true })
+        end
         tab.Render()
         if not window.ActiveTab then
             window:SelectTab(tab)
@@ -3344,8 +4557,8 @@ function Library:CreateWindow(config)
     local startPosition
     onDrag(top, function()
         startPosition = main.Position
-    end, function(change, start)
-        local delta = change.Position - start.Position
+    end, function(change, _, origin)
+        local delta = change.Position - origin
         main.Position = UDim2.new(
             startPosition.X.Scale, startPosition.X.Offset + delta.X,
             startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
@@ -3368,8 +4581,8 @@ function Library:CreateWindow(config)
         local startSize, startPos
         onDrag(grip, function()
             startSize, startPos = main.Size, main.Position
-        end, function(change, start)
-            local delta = change.Position - start.Position
+        end, function(change, _, origin)
+            local delta = change.Position - origin
             local newWidth = math.clamp(startSize.X.Offset + delta.X / scale.Scale, 420, 900)
             local newHeight = math.clamp(startSize.Y.Offset + delta.Y / scale.Scale, 260, 650)
             main.Size = UDim2.fromOffset(newWidth, newHeight)
@@ -3396,6 +4609,10 @@ function Library:CreateWindow(config)
         })
     end)
     opener.Activated:Connect(function()
+        if openDragged then
+            openDragged = false
+            return
+        end
         window:SetVisible(true)
     end)
     table.insert(window.Connections, UserInputService.InputBegan:Connect(function(input, processed)
@@ -3404,6 +4621,9 @@ function Library:CreateWindow(config)
         end
     end))
 
+    if config.Blur then
+        window:SetBlur(true)
+    end
     tween(scale, { Scale = fit }, 0.4, Enum.EasingStyle.Back)
     table.insert(self.Windows, window)
     return window
@@ -3423,8 +4643,8 @@ function Library:Watermark(config)
     local start
     onDrag(pill, function()
         start = pill.Position
-    end, function(change, input)
-        local delta = change.Position - input.Position
+    end, function(change, _, origin)
+        local delta = change.Position - origin
         pill.Position = UDim2.new(start.X.Scale, start.X.Offset + delta.X, start.Y.Scale, start.Y.Offset + delta.Y)
     end)
     return {
@@ -3441,4 +4661,3 @@ function Library:Watermark(config)
 end
 
 return Library
-
